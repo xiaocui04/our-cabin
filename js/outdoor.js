@@ -487,6 +487,15 @@
     }
   }
 
+  function flowerDaisy(ctx, x, y, r, petal, center, petals) {
+    const n = petals || 6;
+    for (let i = 0; i < n; i++) {
+      const a = (i / n) * Math.PI * 2;
+      C.circle(ctx, x + Math.cos(a) * r, y + Math.sin(a) * r, r * 0.64, petal);
+    }
+    C.circle(ctx, x, y, r * 0.54, center);
+  }
+
   function drawFlowerBed(ctx, p, st, t) {
     const season = st.snapshot.seasonKey;
     C.ellipse(ctx, 113, 338, 79, 7, "rgba(38, 28, 19, 0.18)");
@@ -495,38 +504,197 @@
     C.rect(ctx, 42, 258, 142, 3, "rgba(255, 228, 188, 0.14)");
     for (let y = 272; y < 328; y += 18) C.rect(ctx, 48, y, 132, 2, "rgba(46, 29, 20, 0.23)");
 
-    let colors;
-    if (season === "winter") colors = ["#dceaf0", "#f6fcff", "#bfd7dc", "#c8dfe6"];
-    else if (season === "summer") colors = [p.accent, "#fff0c7", "#e88f70", p.accentSoft];
-    else if (season === "autumn") colors = ["#e9b553", "#d58a4a", "#f3d780", "#b86645"];
-    else colors = [p.accent, "#fff0f5", "#ffe58a", p.accentSoft];
-
-    for (let row = 0; row < 3; row++) {
-      for (let col = 0; col < 6; col++) {
-        const fx = 56 + col * 21 + (row % 2) * 6;
-        const fy = 271 + row * 19;
-        const sway = Math.sin(t * 1.3 + row + col * 0.7) * 1;
-        if (season === "winter") {
-          C.ellipse(ctx, fx, fy + 3, 8, 3, "#eef7fa");
-          C.rect(ctx, fx - 3 + sway, fy - 3, 2, 6, "#53724e");
-          C.rect(ctx, fx + 2 + sway, fy - 2, 2, 5, "#53724e");
-          C.rect(ctx, fx - 1 + sway, fy - 7, 3, 3, colors[(row + col) % colors.length]);
-        } else if (season === "autumn") {
-          C.rect(ctx, fx + sway, fy - 5, 1, 6, "#6a8a55");
-          C.circle(ctx, fx + sway, fy - 7, 4, colors[(row + col) % colors.length]);
-          C.circle(ctx, fx + sway, fy - 7, 1.5, "#8f5b3c");
-          C.rect(ctx, fx + 3, fy - 1, 4, 2, "#6a8a55");
-        } else {
-          C.rect(ctx, fx + sway, fy - 5, 1, 6, "#5f8354");
-          C.rect(ctx, fx + (col % 2 ? 2 : -3), fy - 2, 3, 2, "#6e935d");
-          const petal = colors[(row + col) % colors.length];
-          C.circle(ctx, fx - 2 + sway, fy - 7, 2.3, petal);
-          C.circle(ctx, fx + 2 + sway, fy - 7, 2.3, petal);
-          C.circle(ctx, fx + sway, fy - 10, 2.3, petal);
-          C.circle(ctx, fx + sway, fy - 7, 1.3, "#ffe6a0");
+    if (season === "spring") {
+      // back row: 迎春花 arching shrubs with tiny golden stars
+      for (let i = 0; i < 4; i++) {
+        const fx = 63 + i * 34;
+        const fy = 276;
+        const sway = Math.sin(t * 1.1 + i) * 0.8;
+        C.ellipse(ctx, fx, fy + 4, 16, 6, "#6f9b60");
+        C.ellipse(ctx, fx - 7 + sway, fy, 9, 5, "#86b374");
+        C.ellipse(ctx, fx + 7 + sway, fy + 1, 9, 5, "#78a766");
+        for (let j = 0; j < 6; j++) {
+          const bx = fx - 10 + j * 4 + (j % 2) * 2 + sway;
+          const by = fy - 4 - (j % 2) * 3;
+          C.rect(ctx, bx - 1, by, 3, 3, "#f2cc4f");
+          C.rect(ctx, bx, by + 1, 1, 1, "#fff0a2");
         }
       }
+      // middle row: 郁金香 cups
+      const tulipColors = ["#f3cb55", "#ef8fa8", "#e56d6d", "#f7d9e2", "#f0a1b8", "#f6c84d"];
+      for (let c = 0; c < 6; c++) {
+        const fx = 58 + c * 21;
+        const fy = 299;
+        const sway = Math.sin(t * 1.25 + c * 0.7) * 0.9;
+        C.rect(ctx, fx + sway, fy - 10, 1, 11, "#57874f");
+        C.rect(ctx, fx - 4 + sway, fy - 7, 4, 2, "#6b9b60");
+        C.rect(ctx, fx + 1 + sway, fy - 5, 4, 2, "#6b9b60");
+        C.poly(ctx, [[fx - 3 + sway, fy - 15], [fx + 3 + sway, fy - 15], [fx + 2 + sway, fy - 8], [fx - 2 + sway, fy - 8]], tulipColors[c]);
+        C.rect(ctx, fx - 2 + sway, fy - 16, 1, 2, tulipColors[c]);
+        C.rect(ctx, fx + 1 + sway, fy - 16, 1, 2, tulipColors[c]);
+        C.rect(ctx, fx + sway, fy - 12, 1, 3, "rgba(255, 244, 210, 0.35)");
+      }
+      // front row: 二月兰 + one 芍药
+      for (let c = 0; c < 6; c++) {
+        const fx = 58 + c * 21;
+        const fy = 322;
+        const sway = Math.sin(t * 1.2 + c) * 0.8;
+        C.rect(ctx, fx + sway, fy - 7, 1, 8, "#638d56");
+        C.rect(ctx, fx - 3 + sway, fy - 6, 3, 1, "#719e63");
+        if (c === 4) {
+          flowerDaisy(ctx, fx + sway, fy - 12, 4.4, "#f0b7c6", "#ffe5a0", 8);
+        } else if (c === 5) {
+          flowerDaisy(ctx, fx + sway, fy - 12, 4.2, "#f7e8ef", "#e5a0b4", 8);
+        } else {
+          C.circle(ctx, fx - 2 + sway, fy - 10, 2.2, "#9a80c4");
+          C.circle(ctx, fx + 2 + sway, fy - 10, 2.2, "#a98fce");
+          C.circle(ctx, fx + sway, fy - 13, 2.2, "#8f73bb");
+          C.circle(ctx, fx + sway, fy - 10, 1.1, "#f4e2a0");
+        }
+      }
+    } else if (season === "summer") {
+      // back row: 向日葵 + rose bushes
+      for (let i = 0; i < 2; i++) {
+        const fx = i === 0 ? 65 : 170;
+        const fy = 282;
+        const sway = Math.sin(t * 1.1 + i * 2) * 1.1;
+        C.rect(ctx, fx + sway, 256, 2, 27, "#56864b");
+        C.poly(ctx, [[fx + sway, 267], [fx - 11 + sway, 261], [fx - 4 + sway, 270]], "#6d9b5e");
+        C.poly(ctx, [[fx + sway, 273], [fx + 11 + sway, 267], [fx + 4 + sway, 277]], "#5e8d55");
+        for (let k = 0; k < 8; k++) {
+          const a = (k / 8) * Math.PI * 2;
+          C.circle(ctx, fx + sway + Math.cos(a) * 6, 250 + Math.sin(a) * 6, 3.3, "#f3c64d");
+        }
+        C.circle(ctx, fx + sway, 250, 5.2, "#8a593b");
+        C.circle(ctx, fx + sway - 1, 249, 2, "#b57a4d");
+      }
+      for (let i = 0; i < 2; i++) {
+        const fx = i === 0 ? 113 : 144;
+        const sway = Math.sin(t * 1.1 + i + 1) * 0.5;
+        C.ellipse(ctx, fx, 285, 14, 8, "#4f814a");
+        C.circle(ctx, fx - 6 + sway, 281, 6, "#609456");
+        C.circle(ctx, fx + 6 + sway, 282, 6, "#689c5c");
+        C.circle(ctx, fx - 7 + sway, 279, 2.7, "#ea8aa3");
+        C.circle(ctx, fx + 4 + sway, 278, 2.8, "#f4d0da");
+        C.circle(ctx, fx + 9 + sway, 283, 2.4, "#d85d72");
+        C.circle(ctx, fx - 3 + sway, 285, 2.2, "#f6e2b5");
+      }
+      // middle row: 百日草 / 波斯菊 mixed daisies
+      const zinniaColors = ["#e88ab0", "#f3c85c", "#f7efe0", "#c79bd8", "#ee916e", "#f2a1c2"];
+      for (let c = 0; c < 6; c++) {
+        const fx = 58 + c * 21;
+        const fy = 307;
+        const sway = Math.sin(t * 1.3 + c * 0.8) * 0.9;
+        C.rect(ctx, fx + sway, fy - 8, 1, 9, "#59884f");
+        C.rect(ctx, fx - 3 + sway, fy - 6, 3, 1, "#6a9860");
+        flowerDaisy(ctx, fx + sway, fy - 11, 3.7, zinniaColors[c], c % 2 ? "#a8693f" : "#f3d46a", 6);
+      }
+      // front row: 牵牛花 on small stakes + low 太阳花
+      for (let c = 0; c < 6; c++) {
+        const fx = 58 + c * 21;
+        const fy = 323;
+        const sway = Math.sin(t * 1.2 + c * 1.1) * 0.7;
+        if (c % 2 === 0) {
+          C.rect(ctx, fx + sway, fy - 16, 1, 17, "#6e9270");
+          C.rect(ctx, fx - 4 + sway, fy - 10, 4, 2, "#648d5c");
+          C.poly(ctx, [[fx - 3 + sway, fy - 12], [fx + 3 + sway, fy - 12], [fx + 5 + sway, fy - 17], [fx - 5 + sway, fy - 17]], c % 4 === 0 ? "#8d79c0" : "#d87ea3");
+          C.circle(ctx, fx + sway, fy - 14, 1.4, "#f7e9b1");
+        } else {
+          C.circle(ctx, fx - 4 + sway, fy - 2, 2.2, "#e980a7");
+          C.circle(ctx, fx + 4 + sway, fy - 2, 2.2, "#f4c54d");
+          C.circle(ctx, fx + sway, fy - 5, 2.5, "#f7a2bb");
+          C.circle(ctx, fx + sway, fy - 3, 1.2, "#f9e6a0");
+          C.rect(ctx, fx + sway, fy, 1, 3, "#5f8b54");
+        }
+      }
+    } else if (season === "autumn") {
+      // back row: 菊花 — yellow, white, orange and violet
+      const mumColors = ["#f2c74d", "#f8f0df", "#e99a48", "#b58ac0"];
+      for (let i = 0; i < 4; i++) {
+        const fx = 63 + i * 34;
+        const fy = 280;
+        const sway = Math.sin(t * 1.1 + i) * 0.6;
+        C.ellipse(ctx, fx, fy + 5, 15, 6, "#5d8453");
+        C.circle(ctx, fx - 6 + sway, fy + 1, 7, "#6a915b");
+        C.circle(ctx, fx + 6 + sway, fy + 1, 7, "#618957");
+        flowerDaisy(ctx, fx + sway, fy - 5, 4.5, mumColors[i], "#e8b64a", 10);
+        C.circle(ctx, fx + sway, fy - 5, 2.5, i === 2 ? "#f3d17d" : "#7e5738");
+      }
+      // middle row: 大丽花 — big layered blooms
+      const dahliaColors = ["#e88b9c", "#d86565", "#e9a857"];
+      for (let i = 0; i < 3; i++) {
+        const fx = 77 + i * 43;
+        const fy = 301;
+        const sway = Math.sin(t * 1.2 + i) * 0.8;
+        C.rect(ctx, fx + sway, fy - 8, 1, 10, "#5e8651");
+        C.rect(ctx, fx - 4 + sway, fy - 6, 4, 2, "#6d935a");
+        flowerDaisy(ctx, fx + sway, fy - 12, 5.2, dahliaColors[i], "#f5d58a", 8);
+        flowerDaisy(ctx, fx + sway, fy - 12, 3.0, dahliaColors[i], "#b45d56", 6);
+      }
+      // front row: 一串红 spikes and 鸡冠花 crests
+      for (let c = 0; c < 6; c++) {
+        const fx = 58 + c * 21;
+        const fy = 325;
+        const sway = Math.sin(t * 1.15 + c) * 0.8;
+        if (c % 2 === 0) {
+          C.rect(ctx, fx + sway, fy - 14, 1, 15, "#5f8852");
+          C.rect(ctx, fx - 4 + sway, fy - 6, 4, 1, "#6f945c");
+          for (let j = 0; j < 5; j++) {
+            C.rect(ctx, fx - 2 + sway - (j % 2), fy - 19 + j * 3, 4, 3, "#c9423e");
+            C.rect(ctx, fx + sway + (j % 2), fy - 19 + j * 3, 2, 2, "#e16050");
+          }
+          C.rect(ctx, fx - 1 + sway, fy - 21, 2, 2, "#f08a6c");
+        } else {
+          C.rect(ctx, fx + sway, fy - 9, 2, 10, "#668b56");
+          C.panel(ctx, fx - 5 + sway, fy - 19, 11, 10, "#c33f3d", 4);
+          C.poly(ctx, [[fx - 5 + sway, fy - 18], [fx - 2 + sway, fy - 22], [fx + 1 + sway, fy - 20], [fx + 4 + sway, fy - 22], [fx + 7 + sway, fy - 17], [fx + 4 + sway, fy - 10], [fx - 3 + sway, fy - 10]], "#d64947");
+          for (let k = 0; k < 5; k++) C.rect(ctx, fx - 3 + k * 2 + sway, fy - 16 + (k % 2), 1, 4, "rgba(255, 153, 131, 0.4)");
+        }
+      }
+    } else {
+      // winter: snow blanket, 腊梅 branches and 南天竹 red berries
+      C.panel(ctx, 42, 258, 142, 74, "#e4eff4", 4);
+      C.rect(ctx, 42, 258, 142, 3, "#f5fbfe");
+      for (let i = 0; i < 6; i++) C.ellipse(ctx, 52 + i * 25, 310 + (i % 2) * 10, 12, 4, "#f8fdff");
+
+      // 腊梅 — bare fragrant branches with golden blossoms
+      const golden = "#806a4d";
+      const winterBranches = [[64, 327, 53, 300], [64, 327, 74, 295], [64, 327, 83, 307], [56, 310, 47, 286], [73, 306, 87, 280], [71, 300, 63, 272], [81, 289, 95, 271], [58, 297, 51, 278]];
+      for (let i = 0; i < winterBranches.length; i++) C.line(ctx, winterBranches[i][0], winterBranches[i][1], winterBranches[i][2], winterBranches[i][3], golden, 2);
+      const wintersweet = [[50, 288], [56, 280], [63, 274], [70, 278], [76, 285], [85, 281], [92, 273], [60, 301], [74, 302], [88, 293], [48, 297]];
+      for (let i = 0; i < wintersweet.length; i++) {
+        const bx = wintersweet[i][0];
+        const by = wintersweet[i][1];
+        C.circle(ctx, bx - 1, by, 1.8, "#f1cb4e");
+        C.circle(ctx, bx + 1, by, 1.8, "#f1cb4e");
+        C.circle(ctx, bx, by - 1, 1.8, "#f6d969");
+        C.circle(ctx, bx, by, 1.2, "#9a5d3b");
+      }
+      // 南天竹 — green-red leaves and bright red berry clusters
+      for (let i = 0; i < 3; i++) {
+        const fx = 143 + i * 13;
+        C.line(ctx, fx, 329, fx + 1, 296, "#6b6a50", 1);
+        for (let k = 0; k < 4; k++) {
+          const ly = 311 - k * 6;
+          C.rect(ctx, fx - 4, ly, 4, 2, k % 2 ? "#5d7d62" : "#7c8867");
+          C.rect(ctx, fx + 2, ly - 2, 4, 2, k % 2 ? "#6d8b6e" : "#8f8e6b");
+        }
+        C.circle(ctx, fx + 1, 294, 2.1, "#b9413d");
+        C.circle(ctx, fx + 5, 298, 2.1, "#cf4d44");
+        C.circle(ctx, fx - 2, 302, 2.1, "#c6443e");
+        C.circle(ctx, fx + 2, 305, 2.1, "#b9413d");
+        C.circle(ctx, fx + 6, 302, 1.7, "#e16a54");
+        C.ellipse(ctx, fx + 1, 294, 4, 1.5, "#f7fcff");
+      }
+      // little snow mounds and a few evergreen tips
+      for (let i = 0; i < 4; i++) {
+        C.ellipse(ctx, 92 + i * 22, 328, 10, 3, "#f8fdff");
+      }
+      C.rect(ctx, 150, 318, 2, 8, "#5c7e5e");
+      C.rect(ctx, 146, 315, 6, 3, "#648869");
+      C.ellipse(ctx, 150, 313, 7, 2, "#f6fcff");
     }
+
     // little heart plant marker
     C.rect(ctx, 182, 322, 3, 15, "#79563f");
     C.rect(ctx, 176, 315, 15, 10, "#dfc79f");
@@ -552,33 +720,192 @@
       const y = rows[r];
       for (let c = 0; c < 13; c++) {
         const x = 360 + c * 19 + (r % 2) * 2;
+        // Leave the scarecrow's corner open in the two back rows.
+        if (r < 2 && x > 552) continue;
         const sway = Math.sin(t * 1.1 + c * 0.6 + r) * 0.8;
-        if (season === "winter") {
-          C.ellipse(ctx, x, y, 8, 3, "#e5f0f4");
-          C.circle(ctx, x - 2 + sway, y - 3, 4, "#6b8a6a");
-          C.circle(ctx, x + 3 + sway, y - 2, 3.4, "#7e9e7c");
-          C.ellipse(ctx, x + sway, y - 6, 4, 2, "#f6fcff");
-        } else if (season === "autumn") {
-          C.rect(ctx, x + sway, y - 14, 2, 16, "#c69b4c");
-          C.circle(ctx, x + sway, y - 16, 3.4, "#edc35b");
-          C.rect(ctx, x + 3 + sway, y - 10, 3, 1, "#d5ae5b");
-          if (r === 4 && c % 3 === 0) {
-            C.ellipse(ctx, x + 1, y + 4, 7, 5, "#d88a3c");
-            C.rect(ctx, x, y, 2, 4, "#6f8f54");
+
+        if (season === "spring") {
+          if (r === 0) {
+            // 菠菜 / 小白菜: small leafy rosettes
+            const dark = c % 2 === 0;
+            C.ellipse(ctx, x - 2 + sway, y - 4, 5, 3, dark ? "#4f8050" : "#78a865");
+            C.ellipse(ctx, x + 3 + sway, y - 4, 5, 3, dark ? "#5b8c56" : "#86b370");
+            C.ellipse(ctx, x + sway, y - 7, 4, 3, dark ? "#6a9a5e" : "#98c27a");
+            C.rect(ctx, x + sway, y - 6, 1, 6, dark ? "#3f6b42" : "#628e55");
+          } else if (r === 1) {
+            // 小葱 / 韭菜: thin upright blades
+            C.rect(ctx, x - 3 + sway, y - 13, 1, 13, "#5c8d4e");
+            C.rect(ctx, x + sway, y - 16, 1, 16, "#6da05b");
+            C.rect(ctx, x + 3 + sway, y - 12, 1, 12, "#4f7d46");
+            C.rect(ctx, x - 2 + sway, y - 6, 1, 6, "#e0e3ba");
+            C.rect(ctx, x + 1 + sway, y - 4, 1, 4, "#d8dfad");
+          } else if (r === 2) {
+            // 豌豆: low vines with white and lilac flowers
+            C.rect(ctx, x - 1 + sway, y - 10, 1, 11, "#6b9b5c");
+            C.ellipse(ctx, x - 4 + sway, y - 8, 3, 1.5, "#78a967");
+            C.ellipse(ctx, x + 3 + sway, y - 6, 3, 1.5, "#6b9b58");
+            C.ellipse(ctx, x + 5 + sway, y - 11, 2.5, 1.2, "#7dae6d");
+            C.circle(ctx, x - 4 + sway, y - 11, 2, c % 3 === 0 ? "#ae8bc5" : "#f5e9ef");
+            C.circle(ctx, x + 4 + sway, y - 8, 1.8, c % 2 ? "#f5e9ef" : "#d6b5dd");
+            C.rect(ctx, x + sway, y - 4, 1, 4, "#5e8a51");
+          } else if (r === 3) {
+            // 春萝卜: leafy tops with red or white shoulders in the soil
+            C.rect(ctx, x - 3 + sway, y - 12, 1, 8, "#5f8e54");
+            C.rect(ctx, x + sway, y - 14, 1, 10, "#6d9b5f");
+            C.rect(ctx, x + 3 + sway, y - 11, 1, 8, "#58864f");
+            C.ellipse(ctx, x - 4 + sway, y - 16, 3, 4, "#76a364");
+            C.ellipse(ctx, x + 4 + sway, y - 15, 3, 4, "#7daa6a");
+            C.ellipse(ctx, x + sway, y - 2, 4, 5, c % 2 ? "#e2d7c2" : "#cf635b");
+            C.ellipse(ctx, x + sway, y - 3, 2, 2.5, c % 2 ? "#f2ead8" : "#e07b70");
+          } else {
+            // 生菜: soft pale-green rosettes
+            C.circle(ctx, x - 4 + sway, y - 4, 4, "#98bd78");
+            C.circle(ctx, x + 4 + sway, y - 4, 4, "#8eb571");
+            C.circle(ctx, x + sway, y - 7, 4.3, "#bed58f");
+            C.circle(ctx, x + sway, y - 5, 2.2, "#dce7aa");
+            C.rect(ctx, x + sway, y - 2, 1, 4, "#7da365");
           }
         } else if (season === "summer") {
-          C.rect(ctx, x + sway, y - 10, 2, 11, "#4d7e48");
-          C.circle(ctx, x - 4 + sway, y - 9, 5.5, "#5c9555");
-          C.circle(ctx, x + 4 + sway, y - 8, 5.5, "#4f864a");
-          C.circle(ctx, x + sway, y - 14, 5.2, "#6aa55e");
-          C.circle(ctx, x - 3 + sway, y - 9, 1.7, c % 2 ? "#e6634e" : "#f0bb4e");
-          C.circle(ctx, x + 4 + sway, y - 8, 1.7, c % 3 ? "#e6634e" : "#f0bb4e");
+          if (r === 0) {
+            // 玉米: tall stalks, tassels and a golden ear
+            C.rect(ctx, x + sway, y - 27, 2, 28, "#528247");
+            C.poly(ctx, [[x + 1 + sway, y - 20], [x - 10 + sway, y - 26], [x - 2 + sway, y - 18]], "#659552");
+            C.poly(ctx, [[x + 1 + sway, y - 15], [x + 11 + sway, y - 21], [x + 3 + sway, y - 13]], "#5d8e4d");
+            C.rect(ctx, x + 2 + sway, y - 30, 1, 5, "#d8bd6a");
+            C.rect(ctx, x - 1 + sway, y - 28, 1, 3, "#d8bd6a");
+            C.rect(ctx, x + 6 + sway, y - 19, 1, 4, "#c9ad5f");
+            C.ellipse(ctx, x + 5 + sway, y - 14, 2.7, 5, "#e7be55");
+            C.rect(ctx, x + 4 + sway, y - 17, 1, 7, "#f3da87");
+          } else if (r === 1) {
+            // 西红柿: staked vines with red fruit and yellow blossoms
+            C.rect(ctx, x + 6 + sway, y - 21, 1, 22, "#a17b57");
+            C.rect(ctx, x + sway, y - 15, 1, 16, "#588646");
+            C.ellipse(ctx, x - 4 + sway, y - 12, 4, 2, "#639452");
+            C.ellipse(ctx, x + 3 + sway, y - 8, 4, 2, "#5a8a4b");
+            C.circle(ctx, x - 4 + sway, y - 9, 2.7, "#d75b4d");
+            C.circle(ctx, x + 3 + sway, y - 5, 2.6, "#e36b50");
+            C.rect(ctx, x - 4 + sway, y - 12, 1, 2, "#5d8247");
+            C.rect(ctx, x + 2 + sway, y - 8, 1, 2, "#5d8247");
+            C.circle(ctx, x + 4 + sway, y - 12, 1.8, "#f1ca57");
+          } else if (r === 2) {
+            // 黄瓜 / 豆角: climbing vines on short stakes
+            C.rect(ctx, x + 5 + sway, y - 18, 1, 20, "#9b7c58");
+            C.rect(ctx, x - 1 + sway, y - 13, 1, 15, "#4e8449");
+            if (c % 3 === 1) {
+              // 豆角: long thin pods hanging from the vine with lilac blooms
+              C.ellipse(ctx, x - 3 + sway, y - 11, 3.5, 2, "#609654");
+              C.ellipse(ctx, x + 3 + sway, y - 8, 3.5, 2, "#5a8d4e");
+              C.ellipse(ctx, x + 5 + sway, y - 13, 2.7, 1.1, "#6b9d5c");
+              C.rect(ctx, x - 3 + sway, y - 9, 1, 10, "#7fa857");
+              C.rect(ctx, x + 1 + sway, y - 7, 1, 11, "#93b765");
+              C.rect(ctx, x + 4 + sway, y - 8, 1, 9, "#72a153");
+              C.rect(ctx, x - 4 + sway, y - 4, 1, 5, "#87ad5e");
+              C.circle(ctx, x - 3 + sway, y - 11, 1.8, "#b18bc9");
+              C.circle(ctx, x + 4 + sway, y - 9, 1.6, "#e8d9ef");
+            } else {
+              // 黄瓜: green fruit and yellow flowers
+              C.ellipse(ctx, x - 3 + sway, y - 9, 3.5, 2, "#609654");
+              C.ellipse(ctx, x + 3 + sway, y - 6, 3.5, 2, "#5a8d4e");
+              C.ellipse(ctx, x + 5 + sway, y - 12, 2.7, 1.1, "#6b9d5c");
+              C.ellipse(ctx, x - 2 + sway, y - 3, 2, 4.3, "#75a856");
+              C.ellipse(ctx, x + 2 + sway, y - 4, 1.7, 3.7, "#8ab665");
+              C.circle(ctx, x + 4 + sway, y - 10, 2, "#f2ca54");
+              C.circle(ctx, x - 3 + sway, y - 6, 1.7, "#f5d86d");
+            }
+          } else if (r === 3) {
+            // 茄子 / 辣椒, alternating plants
+            C.rect(ctx, x + sway, y - 14, 1, 15, "#5e8a4b");
+            C.ellipse(ctx, x - 3 + sway, y - 9, 3.6, 1.7, "#6f9b57");
+            if (c % 2 === 0) {
+              C.ellipse(ctx, x + 2 + sway, y - 5, 3.3, 5.2, "#6f4c8e");
+              C.ellipse(ctx, x + 2 + sway, y - 5, 1.8, 4.1, "#9270b0");
+              C.rect(ctx, x + sway, y - 10, 4, 2, "#4f7844");
+            } else {
+              C.ellipse(ctx, x + 2 + sway, y - 5, 2.8, 3.9, c % 4 === 1 ? "#d94f44" : "#7fa04b");
+              C.rect(ctx, x + sway, y - 9, 3, 2, "#4f7844");
+              C.rect(ctx, x + 2 + sway, y - 8, 1, 1, "#f1d878");
+            }
+          } else {
+            // 南瓜 / 西葫芦: trailing vines, big leaves and yellow blossoms
+            C.ellipse(ctx, x - 4 + sway, y - 5, 7, 3, "#4d8048");
+            C.ellipse(ctx, x + 5 + sway, y - 5, 6, 3, "#5e9257");
+            C.circle(ctx, x + sway, y - 8, 3.2, "#f2c94d");
+            C.circle(ctx, x + sway, y - 8, 1.2, "#d38a43");
+            if (c % 3 === 0) {
+              C.ellipse(ctx, x - 4 + sway, y - 1, 6, 4.5, "#da8a3e");
+              C.ellipse(ctx, x - 4 + sway, y - 1, 4.4, 3.6, "#eda44f");
+              C.rect(ctx, x - 5 + sway, y - 6, 2, 2, "#61864b");
+              C.rect(ctx, x - 4 + sway, y - 3, 1, 6, "#b66b31");
+            }
+          }
+        } else if (season === "autumn") {
+          if (r === 0) {
+            // 玉米成熟: golden leaves and cobs
+            C.rect(ctx, x + sway, y - 25, 2, 26, "#8d844b");
+            C.poly(ctx, [[x + 1 + sway, y - 19], [x - 10 + sway, y - 25], [x - 2 + sway, y - 17]], "#c29d52");
+            C.poly(ctx, [[x + 1 + sway, y - 14], [x + 11 + sway, y - 20], [x + 3 + sway, y - 12]], "#b38d4a");
+            C.rect(ctx, x + 2 + sway, y - 28, 1, 5, "#d9b86a");
+            C.ellipse(ctx, x + 6 + sway, y - 13, 3.1, 5.8, "#e6b94f");
+            C.rect(ctx, x + 5 + sway, y - 17, 1, 8, "#f5d57d");
+            C.rect(ctx, x + 7 + sway, y - 15, 1, 3, "#d39c3e");
+          } else if (r === 1) {
+            // 大白菜: layered pale-green heads
+            C.ellipse(ctx, x + sway, y - 5, 7, 6, "#7ca36b");
+            C.ellipse(ctx, x + sway, y - 6, 5.6, 5, "#a8bf8a");
+            C.ellipse(ctx, x + sway, y - 6, 3.4, 4.2, "#dfe3b1");
+            C.rect(ctx, x - 3 + sway, y - 3, 1, 5, "#5e8856");
+            C.rect(ctx, x + 3 + sway, y - 3, 1, 5, "#5e8856");
+          } else if (r === 2) {
+            // 白萝卜 / 青萝卜: leafy tops and plump shoulders
+            C.rect(ctx, x - 3 + sway, y - 13, 1, 9, "#608b52");
+            C.rect(ctx, x + sway, y - 16, 1, 11, "#709c5f");
+            C.rect(ctx, x + 3 + sway, y - 12, 1, 8, "#59854e");
+            C.ellipse(ctx, x - 4 + sway, y - 16, 3.5, 4, "#7da66a");
+            C.ellipse(ctx, x + sway, y - 18, 3, 4, "#84ad72");
+            C.ellipse(ctx, x + sway, y - 3, 5, 6, c % 3 === 0 ? "#9db48a" : "#e8e2cf");
+            C.ellipse(ctx, x + sway, y - 4, 2.5, 3.5, c % 3 === 0 ? "#b8c8a3" : "#f7f1df");
+          } else if (r === 3) {
+            // 胡萝卜: orange shoulders under feathery green tops
+            C.rect(ctx, x - 4 + sway, y - 11, 1, 7, "#658e55");
+            C.rect(ctx, x + sway, y - 14, 1, 9, "#76a064");
+            C.rect(ctx, x + 4 + sway, y - 11, 1, 7, "#5a844d");
+            C.rect(ctx, x - 2 + sway, y - 13, 1, 5, "#83aa70");
+            C.rect(ctx, x + 2 + sway, y - 15, 1, 6, "#83aa70");
+            C.poly(ctx, [[x - 3 + sway, y - 3], [x + 3 + sway, y - 3], [x + sway, y + 5]], "#dc873c");
+            C.rect(ctx, x - 1 + sway, y - 1, 1, 4, "#f3a451");
+          } else {
+            // 南瓜 / 红薯: pumpkins and trailing sweet-potato leaves
+            C.ellipse(ctx, x - 4 + sway, y - 5, 7, 3, "#668d54");
+            C.ellipse(ctx, x + 5 + sway, y - 4, 6, 3, "#5a824b");
+            if (c % 3 === 0) {
+              C.ellipse(ctx, x - 3 + sway, y - 1, 8, 5.2, "#c9772f");
+              C.ellipse(ctx, x - 3 + sway, y - 1, 6, 4.1, "#e2913d");
+              C.rect(ctx, x - 4 + sway, y - 7, 2, 3, "#5c824b");
+              C.rect(ctx, x - 4 + sway, y - 3, 1, 7, "#a95e2c");
+            } else {
+              C.circle(ctx, x + sway, y - 7, 2.4, "#e6ad4b");
+              C.circle(ctx, x + sway, y - 7, 1, "#c98b43");
+              C.ellipse(ctx, x - 3 + sway, y - 1, 4, 2.2, "#a95e36");
+              C.rect(ctx, x - 2 + sway, y - 1, 3, 1, "#cf7c46");
+            }
+          }
         } else {
-          C.rect(ctx, x + sway, y - 7, 1, 8, "#4f7e49");
-          C.rect(ctx, x - 3 + sway, y - 8, 3, 2, "#5d9155");
-          C.rect(ctx, x + 1 + sway, y - 9, 3, 2, "#5d9155");
-          C.rect(ctx, x - 1 + sway, y - 11, 2, 2, r % 2 ? "#f6e7a0" : "#f2b8c5");
-          C.rect(ctx, x + 1 + sway, y - 5, 2, 1, "#6b9a61");
+          // winter: 冬小麦 in the upper rows, 越冬大蒜 in the lower rows
+          const garlic = r >= 3;
+          C.ellipse(ctx, x, y + 2, 9, 3, "#eaf3f7");
+          C.ellipse(ctx, x + sway, y - 1, 7.5, 2.5, "#f5fbfe");
+          if (garlic) {
+            C.rect(ctx, x - 2 + sway, y - 8, 2, 9, "#5b8a60");
+            C.rect(ctx, x + 2 + sway, y - 10, 2, 10, "#70a071");
+            C.rect(ctx, x - 4 + sway, y - 5, 2, 6, "#56835a");
+            C.rect(ctx, x + sway, y - 4, 1, 4, "#d0dabd");
+          } else {
+            C.rect(ctx, x - 4 + sway, y - 6, 1, 7, "#64936a");
+            C.rect(ctx, x - 1 + sway, y - 9, 1, 10, "#7ba77b");
+            C.rect(ctx, x + 2 + sway, y - 7, 1, 8, "#66966b");
+            C.rect(ctx, x + 4 + sway, y - 4, 1, 5, "#5e8e66");
+            C.ellipse(ctx, x + sway, y + 1, 5, 1.5, "#f7fcff");
+          }
         }
       }
     }
@@ -599,16 +926,21 @@
     C.rect(ctx, 571, 231, 2, 2, "#4e382d");
     C.rect(ctx, 578, 231, 2, 2, "#4e382d");
     C.rect(ctx, 575, 235, 2, 1, "#8c5a49");
+    if (season === "winter") {
+      C.ellipse(ctx, 574, 220, 9, 2.3, "#f4fbfe");
+      C.ellipse(ctx, 566, 235, 7, 1.6, "#f4fbfe");
+    }
 
     // little leaf sign
     C.rect(ctx, 349, 191, 3, 17, "#7a5941");
     C.rect(ctx, 354, 188, 50, 17, "#e4cba1");
     C.rect(ctx, 356, 190, 46, 2, "rgba(255, 248, 220, 0.45)");
-    C.rect(ctx, 361, 196, 2, 5, "#6b965c");
-    C.rect(ctx, 359, 198, 6, 2, "#6b965c");
-    C.rect(ctx, 367, 193, 3, 3, "#e9b64f");
-    C.rect(ctx, 374, 195, 3, 2, "#c97b5a");
-    C.rect(ctx, 381, 193, 3, 3, "#7c9d62");
+    const signColor = season === "spring" ? "#75a360" : season === "summer" ? "#e9b84d" : season === "autumn" ? "#d58a45" : "#9bb9c5";
+    C.rect(ctx, 361, 196, 2, 5, signColor);
+    C.rect(ctx, 359, 198, 6, 2, signColor);
+    C.rect(ctx, 367, 193, 3, 3, season === "winter" ? "#b3d7e3" : "#e9b64f");
+    C.rect(ctx, 374, 195, 3, 2, season === "autumn" ? "#b65b3e" : "#c97b5a");
+    C.rect(ctx, 381, 193, 3, 3, season === "summer" ? "#e58c69" : "#7c9d62");
     C.rect(ctx, 388, 195, 3, 2, "#e0bd6a");
   }
 

@@ -1053,16 +1053,16 @@
   function outdoorFlavor(key) {
     const season = state.snapshot.seasonKey;
     const fieldLines = {
-      spring: "菜地里刚冒出嫩绿的小芽，过些日子就能吃上自己种的菜啦。",
-      summer: "番茄红了，黄瓜也挂上了藤。今年的夏天一定很甜。",
-      autumn: "稻穗黄了，南瓜也圆滚滚的。又是一个丰收的秋天。",
-      winter: "菜地盖了一层薄雪，地下的根正在等春天。"
+      spring: "北方的春天，菜地里有菠菜、小白菜、小葱、韭菜和豌豆，还种下了春萝卜。",
+      summer: "夏天的北方菜地最热闹：玉米、西红柿、黄瓜、豆角、茄子和辣椒都长起来了。",
+      autumn: "秋收啦：大白菜、萝卜、胡萝卜、南瓜和玉米，北方人开始准备冬储菜了。",
+      winter: "北方冬天的露地菜园，盖着雪的冬小麦和越冬大蒜在等春天。"
     };
     const gardenLines = {
-      spring: "花圃里的花都开了，像把春天别在了院子衣角。",
-      summer: "花圃里有蝴蝶，也有刚浇过水的清香。",
-      autumn: "菊花开得正好，风一吹，院子里都是阳光的味道。",
-      winter: "花圃盖着薄雪，松枝上还挂着一点点绿。"
+      spring: "花圃里有迎春、郁金香、二月兰和芍药，春天一下子热闹起来。",
+      summer: "月季、向日葵、百日草和牵牛花，把北方的夏天开得热热闹闹。",
+      autumn: "秋天的花圃是菊花的舞台，还有大丽花、一串红和鸡冠花。",
+      winter: "雪里的腊梅开了小黄花，南天竹挂着红果，花圃在静静等春。"
     };
     const line = key === "field" ? fieldLines[season]
       : key === "garden" ? gardenLines[season]
