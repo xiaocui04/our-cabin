@@ -9,6 +9,7 @@
 
   const D = window.CABIN_DATA;
   const S = window.CABIN_SCENE;
+  const O = window.CABIN_OUTDOOR;
   const STORAGE_KEY = "our-cabin-memory-v1";
   const W = S.W;
   const H = S.H;
@@ -54,6 +55,11 @@
   const versionBadge = document.getElementById("versionBadge");
   const changelogBtn = document.getElementById("changelogBtn");
   const actionBtn = document.getElementById("actionBtn");
+  const placeQuickBtn = document.getElementById("placeQuickBtn");
+  const placeQuickText = document.getElementById("placeQuickText");
+  const sceneTransition = document.getElementById("sceneTransition");
+  const sceneTransitionTitle = document.getElementById("sceneTransitionTitle");
+  const sceneTransitionSub = document.getElementById("sceneTransitionSub");
 
   const previewFromUrl = D.getPreviewDateFromUrl();
   let previewDate = previewFromUrl ? new Date(previewFromUrl) : null;
@@ -112,6 +118,7 @@
       }
     },
     controlled: "her",
+    place: "inside",
     sit: null,
     sleeping: null,
     cutscene: false,
@@ -161,7 +168,8 @@
     { x: 496, y: 194, w: 112, h: 58 }, // reading-corner sofa
     { x: 88, y: 304, w: 56, h: 34 },   // tea nook table
     { x: 52, y: 320, w: 30, h: 17 },   // left floor cushion
-    { x: 150, y: 322, w: 30, h: 17 }   // right floor cushion
+    { x: 150, y: 322, w: 30, h: 17 },  // right floor cushion
+    { x: 418, y: 330, w: 50, h: 30 }   // front door threshold
   ];
 
   const WAKE_LINES = {
@@ -540,9 +548,16 @@
 
   function isWalkable(x, y, radius) {
     const r = radius == null ? 5 : radius;
-    if (x < 30 + r || x > W - 30 - r || y < 118 + r || y > H - 18 - r) return false;
-    for (let i = 0; i < SOLIDS.length; i++) {
-      const s = SOLIDS[i];
+    const outside = isOutside() && O;
+    const areas = outside ? O.SOLIDS : SOLIDS;
+    if (outside) {
+      const b = O.bounds;
+      if (x < b.left + r || x > b.right - r || y < b.top + r || y > b.bottom - r) return false;
+    } else if (x < 30 + r || x > W - 30 - r || y < 118 + r || y > H - 18 - r) {
+      return false;
+    }
+    for (let i = 0; i < areas.length; i++) {
+      const s = areas[i];
       if (x + r > s.x && x - r < s.x + s.w && y + r > s.y && y - r < s.y + s.h) {
         return false;
       }
@@ -856,7 +871,7 @@
       return;
     }
 
-    const layout = S.LAYOUT[pending.key];
+    const layout = currentLayout()[pending.key];
     if (!layout) {
       state.pending = null;
       state.marker = null;
@@ -953,7 +968,117 @@
    * proximity + interaction
    * ------------------------------------------------------------------ */
 
+  function isOutside() {
+    return state.place === "outdoor";
+  }
+
+  function currentLayout() {
+    return isOutside() && O ? O.LAYOUT : S.LAYOUT;
+  }
+
+  function setPlaceUi() {
+    if (placeQuickText) placeQuickText.textContent = isOutside() ? "回屋" : "去院子";
+    if (placeQuickBtn) {
+      placeQuickBtn.setAttribute("aria-label", isOutside() ? "回到小屋" : "去院子里走走");
+      placeQuickBtn.classList.toggle("is-outside", isOutside());
+    }
+  }
+
+  let placeTimerA = null;
+  let placeTimerB = null;
+
+  function goToPlace(target) {
+    if (isDoorLocked() || state.modalOpen || state.sleeping || state.cutscene) return;
+    if (target !== "inside" && target !== "outdoor") return;
+    if (state.place === target) return;
+    if (state.sit) standUp(false);
+
+    clearInputs();
+    clearHover();
+    hideBubble(true);
+    state.pending = null;
+    state.marker = null;
+    state.near = null;
+    state.lastNearKey = null;
+    state.cutscene = true;
+
+    const leavingToOut = target === "outdoor";
+    if (sceneTransition) {
+      sceneTransition.hidden = false;
+      sceneTransition.classList.remove("is-leaving", "is-arriving", "is-visible");
+      void sceneTransition.offsetWidth;
+      if (sceneTransitionTitle) sceneTransitionTitle.textContent = leavingToOut ? "推开门，去院子里" : "推开门，回小屋";
+      if (sceneTransitionSub) sceneTransitionSub.textContent = leavingToOut ? "菜地和花圃都在等你" : "壁炉和热茶都在屋里";
+      sceneTransition.classList.add("is-leaving");
+    }
+
+    window.clearTimeout(placeTimerA);
+    window.clearTimeout(placeTimerB);
+    placeTimerA = window.setTimeout(function () {
+      state.place = target;
+      const lead = controlledChar();
+      const follow = otherChar();
+      if (leavingToOut) {
+        if (lead) { lead.x = 158; lead.y = 232; lead.facing = "down"; lead.moving = false; lead.path = null; lead.hop = 0; }
+        if (follow) { follow.x = 198; follow.y = 236; follow.facing = "down"; follow.moving = false; follow.path = null; follow.hop = 0; }
+      } else {
+        if (lead) { lead.x = 442; lead.y = 316; lead.facing = "up"; lead.moving = false; lead.path = null; lead.hop = 0; }
+        if (follow) { follow.x = 410; follow.y = 316; follow.facing = "up"; follow.moving = false; follow.path = null; follow.hop = 0; }
+      }
+      state.companionTimer = 1.2;
+      state.partnerHold = 0;
+      setPlaceUi();
+      updateStatus();
+      refreshNear();
+
+      if (sceneTransition) {
+        sceneTransition.classList.remove("is-leaving");
+        sceneTransition.classList.add("is-arriving");
+        void sceneTransition.offsetWidth;
+        sceneTransition.classList.add("is-visible");
+      }
+
+      placeTimerB = window.setTimeout(function () {
+        if (sceneTransition) {
+          sceneTransition.classList.remove("is-arriving", "is-visible");
+          sceneTransition.hidden = true;
+        }
+        state.cutscene = false;
+        updateStatus();
+        refreshNear();
+      }, 470);
+    }, 430);
+  }
+
+  function outdoorFlavor(key) {
+    const season = state.snapshot.seasonKey;
+    const fieldLines = {
+      spring: "菜地里刚冒出嫩绿的小芽，过些日子就能吃上自己种的菜啦。",
+      summer: "番茄红了，黄瓜也挂上了藤。今年的夏天一定很甜。",
+      autumn: "稻穗黄了，南瓜也圆滚滚的。又是一个丰收的秋天。",
+      winter: "菜地盖了一层薄雪，地下的根正在等春天。"
+    };
+    const gardenLines = {
+      spring: "花圃里的花都开了，像把春天别在了院子衣角。",
+      summer: "花圃里有蝴蝶，也有刚浇过水的清香。",
+      autumn: "菊花开得正好，风一吹，院子里都是阳光的味道。",
+      winter: "花圃盖着薄雪，松枝上还挂着一点点绿。"
+    };
+    const line = key === "field" ? fieldLines[season]
+      : key === "garden" ? gardenLines[season]
+      : "在院子里的长椅上坐一会儿，风里都是青草和泥土的味道。";
+    showBubble(state.controlled, line, 4400);
+    const ch = controlledChar();
+    if (ch) ch.hop = 1.8;
+    if (ch) S.burstHearts(ch.x, ch.y - 30, 4);
+    audio.sfx("talk");
+  }
+
   function actionLabel(key) {
+    if (key === "door") return isOutside() ? "回小屋" : "去院子里走走";
+    if (key === "field") return "看看菜地";
+    if (key === "garden") return "看看花圃";
+    if (key === "bench") return "在院子里歇一会儿";
     if (key === "bed") return "躺下休息";
     if (key === "chairLeft" || key === "chairRight") return "坐下休息";
     if (key === "envelope") return state.data.letterRead ? "再读一遍那封信" : "读桌上的信";
@@ -969,6 +1094,10 @@
   }
 
   function hoverLabel(key) {
+    if (key === "door") return isOutside() ? "小屋的门 · 回到屋里" : "院门 · 去院子里走走";
+    if (key === "field") return "菜地 · 看看今年种了什么";
+    if (key === "garden") return "花圃 · 看看花";
+    if (key === "bench") return "院子里的小长椅";
     if (key === "gift") {
       return state.snapshot.isBirthday ? "生日蛋糕 · 吹蜡烛许愿" : "生日礼物 · 拆开看看";
     }
@@ -985,8 +1114,13 @@
     if (!ch) return null;
     const list = [];
 
-    ["bed", "chairLeft", "chairRight", "envelope", "gift"].forEach(function (key) {
-      const layout = S.LAYOUT[key];
+    const layoutMap = currentLayout();
+    const keys = isOutside()
+      ? ["door", "field", "garden", "bench"]
+      : ["bed", "chairLeft", "chairRight", "envelope", "gift", "door"];
+
+    keys.forEach(function (key) {
+      const layout = layoutMap[key];
       if (!layout) return;
       const d = Math.hypot(ch.x - layout.interact.x, ch.y - layout.interact.y);
       if (d < 31) {
@@ -1049,6 +1183,14 @@
 
   function performInteraction(key) {
     if (state.modalOpen || state.cutscene || state.sleeping) return;
+    if (key === "door") {
+      goToPlace(isOutside() ? "inside" : "outdoor");
+      return;
+    }
+    if (key === "field" || key === "garden" || key === "bench") {
+      outdoorFlavor(key);
+      return;
+    }
     if (key === "bed") {
       openSleepPrompt();
     } else if (key === "chairLeft" || key === "chairRight") {
@@ -1090,7 +1232,7 @@
       return;
     }
 
-    const layout = S.LAYOUT[key];
+    const layout = currentLayout()[key];
     if (!layout) return;
     const target = layout.interact;
     const d = Math.hypot(ch.x - target.x, ch.y - target.y);
@@ -1296,6 +1438,10 @@
     let text = "";
     if (state.sit) {
       text = "正坐在椅子上休息。按方向键或 E 起身。";
+    } else if (isOutside()) {
+      text = state.controlled === "him"
+        ? "院子里由「" + (state.data.names.him || "我") + "」行动 · 看看菜地和花圃。"
+        : "院子里可以看看菜地、花圃，或者到小屋门口回屋。";
     } else if (state.controlled === "him") {
       text = "现在由「" + (state.data.names.him || "我") + "」行动 · Tab 换回" + herName() + "。";
     } else {
@@ -1326,10 +1472,14 @@
         return { type: "partner", key: "partner" };
       }
     }
-    const order = ["gift", "envelope", "chairRight", "chairLeft", "bed"];
+    const outside = isOutside();
+    const layout = currentLayout();
+    const order = outside
+      ? ["bench", "garden", "field", "door"]
+      : ["door", "gift", "envelope", "chairRight", "chairLeft", "bed"];
     for (let i = 0; i < order.length; i++) {
       const key = order[i];
-      const hit = S.LAYOUT[key] && S.LAYOUT[key].hit;
+      const hit = layout[key] && layout[key].hit;
       if (!hit) continue;
       if (x > hit.x && x < hit.x + hit.w && y > hit.y && y < hit.y + hit.h) {
         return { type: "object", key: key };
@@ -2133,11 +2283,22 @@
   aboutBtn.addEventListener("click", openAbout);
   if (changelogBtn) changelogBtn.addEventListener("click", openChangelog);
   shareBtn.addEventListener("click", shareCabin);
+  if (placeQuickBtn) {
+    placeQuickBtn.addEventListener("click", function () {
+      if (state.modalOpen || state.cutscene || state.sleeping) return;
+      goToPlace(isOutside() ? "inside" : "outdoor");
+    });
+  }
 
   document.querySelectorAll(".quick-btn").forEach(function (button) {
     button.addEventListener("click", function () {
       if (state.modalOpen || state.cutscene || state.sleeping) return;
+      if (button === placeQuickBtn) return;
       const action = button.dataset.action;
+      if (isOutside() && (action === "letter" || action === "gift")) {
+        showToast("先回屋，再看桌上的信和礼物吧。", 2300);
+        return;
+      }
       if (action === "switch") switchControl();
       if (action === "letter") requestApproach("envelope");
       if (action === "gift") requestApproach("gift");
@@ -2185,6 +2346,7 @@
     updateSoundUi();
     updateStatus();
     refreshNear();
+    setPlaceUi();
     if (versionBadge && window.CABIN_CHANGELOG) versionBadge.textContent = "v" + window.CABIN_CHANGELOG.current;
     if (!isDoorLocked()) initialGreeting();
   }
@@ -2244,6 +2406,7 @@
       openCalendar: openCalendar,
       openFestivals: openFestivals,
       openChangelog: openChangelog,
+      goToPlace: goToPlace,
       openLetter: openLetter,
       openGift: openGift,
       openSleepPrompt: openSleepPrompt,

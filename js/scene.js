@@ -64,6 +64,11 @@
       interact: { x: 307, y: 232 },
       hover: { x: 305, y: 172 },
       hit: { x: 286, y: 163, w: 40, h: 34 }
+    },
+    door: {
+      interact: { x: 442, y: 318 },
+      hover: { x: 442, y: 300 },
+      hit: { x: 416, y: 292, w: 52, h: 68 }
     }
   };
 
@@ -162,6 +167,11 @@
     ctx.imageSmoothingEnabled = false;
     ctx.clearRect(0, 0, W, H);
 
+    if (st.place === "outdoor" && window.CABIN_OUTDOOR) {
+      window.CABIN_OUTDOOR.draw(ctx, st, now, dt);
+      return;
+    }
+
     drawBase(ctx, p, st, t);
     drawRug(ctx, p, st, t);
     drawExtensionRugs(ctx, p, st, t);
@@ -195,6 +205,7 @@
     items.push({ y: 238, fn: () => drawFloorLamp(ctx, p, st, t) });
     items.push({ y: 250, fn: () => drawSofa(ctx, p, st, t) });
     items.push({ y: 339, fn: () => drawTeaNook(ctx, p, st, t) });
+    items.push({ y: 346, fn: () => drawIndoorDoor(ctx, p, st, t) });
 
     Object.keys(st.characters).forEach((key) => {
       const ch = st.characters[key];
@@ -2337,6 +2348,34 @@
     drawFoodSteam(ctx, tx + 20, ty - 12, t);
   }
 
+  function drawIndoorDoor(ctx, p, st, t) {
+    const x = 418;
+    const y = 294;
+    const w = 50;
+    const h = 66;
+    C.ellipse(ctx, x + w / 2 + 2, y + h - 2, w / 2 + 4, 6, "rgba(38, 22, 16, 0.26)");
+    C.rect(ctx, x - 5, y + h - 7, w + 10, 6, "#8c6650");
+    C.rect(ctx, x - 3, y + h - 8, w + 6, 2, p.trim);
+    C.panel(ctx, x, y, w, h, p.trimDark, 9);
+    C.panel(ctx, x + 4, y + 4, w - 8, h - 4, "#63857c", 7);
+    C.rect(ctx, x + 5, y + 5, w - 10, 3, "rgba(255, 245, 216, 0.2)");
+    C.rect(ctx, x + 10, y + 8, w - 20, 19, p.trimDark);
+    C.rect(ctx, x + 12, y + 10, w - 24, 15, st.snapshot.phase.lamp > 0.25 ? "#ffe4a2" : "#b9d9da");
+    C.rect(ctx, x + w / 2 - 1, y + 10, 2, 15, p.trimDark);
+    C.rect(ctx, x + 10, y + 33, w - 20, 2, p.trimDark);
+    C.rect(ctx, x + 11, y + 38, w - 22, 12, "rgba(57, 80, 76, 0.52)");
+    C.rect(ctx, x + 13, y + 40, w - 26, 1, "rgba(255, 235, 196, 0.18)");
+    C.rect(ctx, x + 11, y + 53, w - 22, 7, "rgba(57, 80, 76, 0.44)");
+    C.circle(ctx, x + w - 11, y + 39, 2.2, "#ffe3a0");
+    C.rect(ctx, x + w - 11, y + 37, 1, 4, "#fff3c1");
+    // little doorstep herb pots
+    C.rect(ctx, x - 9, y + 44, 6, 8, "#a86f55");
+    C.rect(ctx, x - 8, y + 40, 4, 5, "#6c965b");
+    C.rect(ctx, x + w + 3, y + 46, 5, 7, "#a86f55");
+    C.rect(ctx, x + w + 4, y + 43, 3, 4, "#83a66b");
+    C.rect(ctx, x - 3, y + h - 4, w + 6, 2, alpha("#ffe6b8", 0.45));
+  }
+
   /* ------------------------------------------------------------------ *
    * characters
    * ------------------------------------------------------------------ */
@@ -2760,13 +2799,14 @@
   }
 
   function drawHoverAndMarker(ctx, st, t) {
+    const hoverLayout = st.place === "outdoor" && window.CABIN_OUTDOOR ? window.CABIN_OUTDOOR.LAYOUT : LAYOUT;
     if (st.hover) {
       let anchor = null;
       if (st.hover === "npc") {
         const ch = st.controlled === "her" ? st.characters.him : st.characters.her;
         if (ch) anchor = { x: ch.x, y: ch.y - 38 };
-      } else if (LAYOUT[st.hover]) {
-        anchor = LAYOUT[st.hover].hover;
+      } else if (hoverLayout[st.hover]) {
+        anchor = hoverLayout[st.hover].hover;
       }
       if (anchor) {
         const bob = Math.sin(t * 4) * 2;
@@ -2793,6 +2833,10 @@
     LAYOUT,
     CHAIRS,
     draw,
+    palette,
+    drawCharacter,
+    drawParticles,
+    drawHoverAndMarker,
     burstHearts,
     burstSparkles,
     burstConfetti,
