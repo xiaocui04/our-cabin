@@ -305,30 +305,138 @@
     C.rect(ctx, 137, 188, 48, 3, "#b7a58c");
   }
 
-  function drawTree(ctx, p, phase, t) {
+  function drawTree(ctx, p, st, t) {
     const tx = 584;
     const base = 190;
-    C.ellipse(ctx, tx, base + 2, 24, 6, "rgba(35, 24, 18, 0.2)");
-    C.poly(ctx, [[tx - 8, base], [tx - 4, 136], [tx + 4, 136], [tx + 9, base]], p.treeTrunk);
-    C.rect(ctx, tx - 2, 142, 3, 46, alpha("#ffe5c2", 0.15));
-    C.line(ctx, tx, 146, tx - 17, 128, p.treeTrunk, 3);
-    C.line(ctx, tx, 151, tx + 17, 127, p.treeTrunk, 3);
-    const sway = Math.sin(t * 0.8) * 1.2;
-    const leaves = [
-      [tx - 23, 119, 19, p.treeLeaf2],
-      [tx + 22, 118, 20, p.treeLeaf],
-      [tx, 102, 28, p.treeLeaf],
-      [tx - 12, 91, 17, p.treeLeaf2],
-      [tx + 13, 92, 16, p.treeLeaf],
-      [tx, 121, 22, p.treeLeaf2]
-    ];
-    for (let i = 0; i < leaves.length; i++) {
-      C.circle(ctx, leaves[i][0] + sway, leaves[i][1], leaves[i][2], leaves[i][3]);
+    const season = st.snapshot.seasonKey;
+    const sway = Math.sin(t * 0.8) * 1.4;
+    C.ellipse(ctx, tx, base + 2, 25, 6, "rgba(35, 24, 18, 0.2)");
+
+    // winter snow bed behind the trunk
+    if (season === "winter") {
+      C.ellipse(ctx, tx, base + 2, 25, 6, "#e4f0f5");
+      C.ellipse(ctx, tx - 6, base, 16, 4, "#f5fbfd");
     }
-    C.circle(ctx, tx - 9 + sway, 92, 9, alpha("#ffebd3", 0.23));
-    C.circle(ctx, tx + 12 + sway, 108, 8, alpha(p.treeLeaf, 0.7));
-    if (phase.lamp > 0.2) {
-      for (let i = 0; i < 5; i++) C.rect(ctx, tx - 20 + i * 10 + sway, 110 + (i % 3) * 9, 3, 3, p.accentSoft);
+
+    // trunk + roots
+    C.poly(ctx, [[tx - 10, base], [tx - 4, 136], [tx + 4, 136], [tx + 10, base]], p.treeTrunk);
+    C.poly(ctx, [[tx - 10, base], [tx - 17, base + 3], [tx - 8, base - 4]], p.treeTrunk);
+    C.poly(ctx, [[tx + 10, base], [tx + 17, base + 3], [tx + 8, base - 4]], p.treeTrunk);
+    C.rect(ctx, tx - 2, 142, 3, 44, alpha("#ffe5c2", 0.16));
+    C.rect(ctx, tx + 3, 146, 1, 39, "rgba(62, 37, 25, 0.2)");
+
+    // limbs (visible in spring and winter; peeking through the summer canopy)
+    const limbs = [
+      [tx, 150, tx - 21, 128, 4], [tx - 21, 128, tx - 32, 112, 3],
+      [tx - 21, 128, tx - 38, 118, 2], [tx, 153, tx + 21, 128, 4],
+      [tx + 21, 128, tx + 32, 111, 3], [tx + 21, 128, tx + 38, 119, 2],
+      [tx, 141, tx - 10, 114, 3], [tx - 10, 114, tx - 16, 94, 2],
+      [tx, 143, tx + 10, 112, 3], [tx + 10, 112, tx + 17, 93, 2],
+      [tx, 132, tx - 1, 108, 3], [tx - 1, 108, tx + 2, 80, 2],
+      [tx - 10, 114, tx - 25, 100, 2], [tx + 10, 112, tx + 25, 99, 2],
+      [tx - 32, 112, tx - 36, 103, 1], [tx + 32, 111, tx + 38, 104, 1],
+      [tx - 16, 94, tx - 20, 85, 1], [tx + 17, 93, tx + 22, 85, 1],
+      [tx + 2, 80, tx - 2, 73, 1], [tx + 2, 80, tx + 6, 74, 1]
+    ];
+    for (let i = 0; i < limbs.length; i++) {
+      C.line(ctx, limbs[i][0], limbs[i][1], limbs[i][2], limbs[i][3], p.treeTrunk, limbs[i][4]);
+    }
+    C.line(ctx, tx, 149, tx - 15, 127, alpha("#ffe5c2", 0.22), 1);
+    C.line(ctx, tx, 151, tx + 15, 127, alpha("#ffe5c2", 0.18), 1);
+
+    function blossom(x, y, color) {
+      C.rect(ctx, x - 3, y - 1, 2, 2, color);
+      C.rect(ctx, x + 1, y - 1, 2, 2, color);
+      C.rect(ctx, x - 1, y - 3, 2, 2, color);
+      C.rect(ctx, x - 1, y + 1, 2, 2, color);
+      C.rect(ctx, x - 1, y - 1, 2, 2, "#ffe6a4");
+    }
+
+    function clusters(list, shadow) {
+      for (let i = 0; i < list.length; i++) {
+        const c = list[i];
+        C.circle(ctx, c[0] + sway * (0.6 + (i % 4) * 0.1), c[1], c[2], c[3]);
+        if (shadow && i % 3 === 0) {
+          C.circle(ctx, c[0] - 2 + sway, c[1] - 2, c[2] * 0.46, alpha("#fff3c9", 0.18));
+        }
+      }
+    }
+
+    if (season === "spring") {
+      // fresh green buds waking up on the branches
+      clusters([
+        [tx - 28, 111, 11, "#9acb7c"], [tx + 27, 109, 12, "#a6d585"],
+        [tx - 12, 92, 11, "#b3d996"], [tx + 12, 90, 12, "#99ca7a"],
+        [tx + 2, 79, 13, "#a9d688"], [tx - 2, 116, 12, "#8ec172"],
+        [tx - 37, 106, 8, "#b4da99"], [tx + 37, 105, 8, "#9dcd82"],
+        [tx - 22, 95, 8, "#c4e0a4"], [tx + 25, 99, 7, "#b7dc9b"]
+      ], true);
+      blossom(tx - 22, 108, "#ffd6e0");
+      blossom(tx + 18, 103, "#f7b6c7");
+      blossom(tx - 5, 85, "#fff2da");
+      blossom(tx + 29, 111, "#ffd6e0");
+      blossom(tx - 40, 108, "#f7b6c7");
+      blossom(tx + 3, 118, "#fff2da");
+      blossom(tx + 14, 92, "#ffd6e0");
+      // scattered petals and tiny shoots at the foot of the tree
+      C.ellipse(ctx, tx - 20, base - 1, 6, 2, "rgba(151, 197, 115, 0.8)");
+      C.rect(ctx, tx - 24, base - 3, 2, 3, "#8fbe72");
+      C.rect(ctx, tx - 17, base - 2, 2, 2, "#8fbe72");
+      for (let i = 0; i < 7; i++) {
+        C.rect(ctx, tx - 34 + i * 9, base + 3 + (i % 3), 2, 1, i % 2 ? "#f6bfd0" : "#ffe1e8");
+      }
+    } else if (season === "summer") {
+      // full, dark green crown
+      clusters([
+        [tx - 27, 115, 20, p.treeLeaf2], [tx + 24, 114, 21, p.treeLeaf],
+        [tx, 98, 28, p.treeLeaf], [tx - 14, 87, 17, p.treeLeaf2],
+        [tx + 15, 88, 18, p.treeLeaf], [tx + 2, 124, 23, p.treeLeaf2],
+        [tx + 36, 105, 13, p.treeLeaf], [tx - 37, 105, 13, p.treeLeaf2],
+        [tx - 21, 103, 12, "#7bb968"], [tx + 22, 100, 11, "#8bc578"]
+      ], true);
+      // summer blossoms tucked into the leaves
+      const colors = ["#fff3da", "#ffd2e2", "#ffe68e", "#f7b6cd"];
+      const spots = [[tx - 29, 106], [tx + 18, 101], [tx - 6, 80], [tx + 33, 111], [tx - 39, 112], [tx + 5, 123], [tx + 13, 89], [tx - 17, 90], [tx + 43, 100]];
+      for (let i = 0; i < spots.length; i++) blossom(spots[i][0] + sway * 0.5, spots[i][1], colors[i % colors.length]);
+      // a few leaves in the breeze and grass at its feet
+      for (let i = 0; i < 6; i++) {
+        C.rect(ctx, tx - 32 + i * 11, base - 1 - (i % 3), 4, 2, alpha(p.treeLeaf2, 0.8));
+      }
+      C.ellipse(ctx, tx - 19, base - 1, 5, 2, alpha("#4c8a52", 0.6));
+    } else if (season === "autumn") {
+      // golden crown with orange and russet edges
+      clusters([
+        [tx - 27, 115, 20, "#d98d43"], [tx + 24, 113, 21, "#e5a946"],
+        [tx, 97, 28, "#efc25f"], [tx - 14, 86, 18, "#f1d17b"],
+        [tx + 15, 88, 18, "#e3aa4d"], [tx + 2, 123, 23, "#d27d3e"],
+        [tx + 36, 105, 13, "#eabd5b"], [tx - 37, 105, 13, "#c9683e"],
+        [tx - 18, 104, 11, "#f3ce70"], [tx + 20, 99, 10, "#dc9a46"],
+        [tx + 43, 112, 7, "#e7b650"]
+      ], true);
+      C.circle(ctx, tx - 10 + sway, 91, 9, alpha("#ffe29a", 0.45));
+      C.circle(ctx, tx + 12 + sway, 118, 8, alpha("#b95f35", 0.45));
+      // fallen golden leaves around the roots
+      const fallen = [[-35, 3, "#d78a43"], [-26, 0, "#efc35f"], [-13, 4, "#c9683e"], [3, 3, "#e5a946"], [14, 0, "#f2cf78"], [28, 4, "#d98d43"], [39, 1, "#e8ad4b"], [-8, -2, "#c9683e"], [23, -2, "#b95f35"]];
+      for (let i = 0; i < fallen.length; i++) {
+        C.rect(ctx, tx + fallen[i][0], base + fallen[i][1], i % 3 === 0 ? 4 : 3, 2, fallen[i][2]);
+        if (i % 4 === 0) C.rect(ctx, tx + fallen[i][0] + 1, base + fallen[i][1] - 1, 2, 1, fallen[i][2]);
+      }
+    } else {
+      // winter: bare branches, snow caps and a few bright berries
+      const snowCaps = [[tx - 32, 110, 10, 3], [tx + 30, 109, 11, 3], [tx - 16, 92, 9, 3], [tx + 16, 91, 9, 3], [tx + 1, 79, 10, 3], [tx - 37, 116, 6, 2], [tx + 37, 117, 6, 2], [tx - 22, 95, 5, 2], [tx + 23, 94, 5, 2]];
+      for (let i = 0; i < snowCaps.length; i++) {
+        C.ellipse(ctx, snowCaps[i][0] + sway * 0.4, snowCaps[i][1], snowCaps[i][2], snowCaps[i][3], "#f2fafd");
+      }
+      const berries = [[tx - 36, 104], [tx + 37, 103], [tx - 19, 86], [tx + 21, 85], [tx + 2, 75], [tx - 25, 99]];
+      for (let i = 0; i < berries.length; i++) {
+        C.circle(ctx, berries[i][0], berries[i][1], 2, "#b94d42");
+        C.rect(ctx, berries[i][0] - 1, berries[i][1] - 1, 1, 1, "#ef9b7e");
+      }
+      // snow accumulated on the fork and around the roots
+      C.ellipse(ctx, tx - 21, 128, 9, 2.5, alpha("#f2fafd", 0.9));
+      C.ellipse(ctx, tx + 21, 128, 9, 2.5, alpha("#f2fafd", 0.9));
+      C.ellipse(ctx, tx - 7, base + 3, 17, 4, "#f4fbfe");
+      C.ellipse(ctx, tx + 8, base + 4, 11, 3, "#e9f4f8");
     }
   }
 
@@ -644,7 +752,7 @@
     });
     renderables.push({
       y: 190,
-      fn: function () { drawTree(ctx, p, phase, t); }
+      fn: function () { drawTree(ctx, p, st, t); }
     });
     renderables.sort(function (a, b) { return a.y - b.y; });
     for (let i = 0; i < renderables.length; i++) renderables[i].fn();
