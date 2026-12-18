@@ -1,0 +1,20 @@
+{
+  "name": "我们的小屋 · 四季都和你一起",
+  "short_name": "我们的小屋",
+  "description": "一间跟随现实四季与昼夜变化的像素小屋。",
+  "lang": "zh-CN",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "landscape",
+  "background_color": "#211816",
+  "theme_color": "#2b211d",
+  "icons": [
+    {
+      "src": "favicon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ]
+}

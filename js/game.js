@@ -1,0 +1,2220 @@
+/* =========================================================
+   我们的小屋 · 交互与时间
+   ---------------------------------------------------------
+   季节与昼夜读取设备本地现实时间，不做时间穿越。
+   ========================================================= */
+
+(function () {
+  "use strict";
+
+  const D = window.CABIN_DATA;
+  const S = window.CABIN_SCENE;
+  const STORAGE_KEY = "our-cabin-memory-v1";
+  const W = S.W;
+  const H = S.H;
+
+  const canvas = document.getElementById("game");
+  const ctx = canvas.getContext("2d", { alpha: false });
+  const stage = document.getElementById("stage");
+  const bubbleLayer = document.getElementById("bubbleLayer");
+  const hoverTip = document.getElementById("hoverTip");
+  const toastEl = document.getElementById("toast");
+  const interactHint = document.getElementById("interactHint");
+  const interactText = document.getElementById("interactText");
+  const statusLine = document.getElementById("statusLine");
+  const nightVeil = document.getElementById("nightVeil");
+  const nightTitle = document.getElementById("nightTitle");
+  const nightSub = document.getElementById("nightSub");
+  const seasonFlash = document.getElementById("seasonFlash");
+  const overlay = document.getElementById("overlay");
+  const modal = document.getElementById("modal");
+  const modalContent = document.getElementById("modalContent");
+  const modalClose = document.getElementById("modalClose");
+
+  const seasonChip = document.getElementById("seasonChip");
+  const dayChip = document.getElementById("dayChip");
+  const timeChip = document.getElementById("timeChip");
+  const seasonIcon = document.getElementById("seasonIcon");
+  const seasonLabel = document.getElementById("seasonLabel");
+  const dayLabel = document.getElementById("dayLabel");
+  const timeIcon = document.getElementById("timeIcon");
+  const timeLabelEl = document.getElementById("timeLabel");
+  const seasonLineEl = document.getElementById("seasonLine");
+  const birthdayCountdown = document.getElementById("birthdayCountdown");
+  const birthdayCountdownText = document.getElementById("birthdayCountdownText");
+  const festivalCountdown = document.getElementById("festivalCountdown");
+  const festivalCountdownIcon = document.getElementById("festivalCountdownIcon");
+  const festivalCountdownText = document.getElementById("festivalCountdownText");
+  const cabinTitle = document.getElementById("cabinTitle");
+  const footerQuote = document.getElementById("footerQuote");
+  const soundBtn = document.getElementById("soundBtn");
+  const settingsBtn = document.getElementById("settingsBtn");
+  const aboutBtn = document.getElementById("aboutBtn");
+  const shareBtn = document.getElementById("shareBtn");
+  const actionBtn = document.getElementById("actionBtn");
+
+  const previewFromUrl = D.getPreviewDateFromUrl();
+  let previewDate = previewFromUrl ? new Date(previewFromUrl) : null;
+
+  function nowDate() {
+    return previewDate ? new Date(previewDate.getTime()) : new Date();
+  }
+
+  function loadData() {
+    const fresh = JSON.parse(JSON.stringify(D.DEFAULTS));
+    let saved = null;
+    try {
+      const raw = window.localStorage.getItem(STORAGE_KEY);
+      if (raw) saved = JSON.parse(raw);
+    } catch (err) {
+      saved = null;
+    }
+    if (!saved || typeof saved !== "object") {
+      return { data: fresh, hadSaved: false };
+    }
+    const data = Object.assign({}, fresh, saved);
+    data.names = Object.assign({}, fresh.names, saved.names || {});
+    data.letterRead = Boolean(saved.letterRead);
+    data.giftOpened = Boolean(saved.giftOpened);
+    data.candlesBlown = Boolean(saved.candlesBlown);
+    data.sound = Boolean(saved.sound);
+    return { data, hadSaved: true };
+  }
+
+  const loaded = loadData();
+
+  const state = {
+    snapshot: D.getRealSnapshot(nowDate()),
+    characters: {
+      her: {
+        id: "her",
+        x: 185,
+        y: 231,
+        facing: "right",
+        moving: false,
+        anim: 0,
+        hop: 0,
+        blinkOffset: 0.4,
+        path: null
+      },
+      him: {
+        id: "him",
+        x: 335,
+        y: 158,
+        facing: "left",
+        moving: false,
+        anim: 0,
+        hop: 0,
+        blinkOffset: 2.3,
+        path: null
+      }
+    },
+    controlled: "her",
+    sit: null,
+    sleeping: null,
+    cutscene: false,
+    modalOpen: false,
+    modalKind: null,
+    cakeLit: true,
+    hover: null,
+    marker: null,
+    pending: null,
+    near: null,
+    speech: null,
+    data: loaded.data,
+    hadSaved: loaded.hadSaved,
+    hasGreeted: false,
+    input: { up: false, down: false, left: false, right: false },
+    partnerHold: 0,
+    companionTimer: 2.8,
+    ambientHeartTimer: 7,
+    lastSeasonKey: null,
+    lastPhaseKey: null,
+    lastHudKey: "",
+    lastNearKey: null,
+    lastStatus: ""
+  };
+
+  let modalOnClose = null;
+  let toastTimer = null;
+  let bubbleTimer = null;
+  let hideBubbleTimer = null;
+  let sleepTimers = [];
+  let hoverTipTarget = null;
+
+  const SPEED = 58;
+  const COMPANION_SPEED = 40;
+  const GRID = 6;
+  const COLS = Math.ceil(W / GRID);
+  const ROWS = Math.ceil(H / GRID);
+
+  const SOLIDS = [
+    { x: 32, y: 102, w: 98, h: 100 },  // bed
+    { x: 384, y: 80, w: 70, h: 116 },  // fireplace
+    { x: 238, y: 166, w: 88, h: 52 },  // table
+    { x: 208, y: 198, w: 30, h: 28 },  // left chair
+    { x: 326, y: 200, w: 30, h: 28 },  // right chair
+    { x: 354, y: 176, w: 28, h: 24 },  // firewood
+    { x: 26, y: 218, w: 34, h: 34 }    // plant
+  ];
+
+  const WAKE_LINES = {
+    night: [
+      "睡了一小会儿。灯还亮着，我也还在。",
+      "晚安。现实的时间没有走快，但梦可以很长。",
+      "醒啦？外面还是深夜，再躺一会儿也可以。"
+    ],
+    day: [
+      "小憩一会儿也很好。醒来时，阳光还在原来的位置。",
+      "做了个短短的梦，梦里也在这间小屋。",
+      "醒啦？我一直在旁边。"
+    ]
+  };
+
+  const LETTER_SEASON_LINES = {
+    spring: "窗外的花开了。我想起你笑起来的样子，也是这样亮晶晶的。",
+    summer: "夏天很热烈，但我最喜欢的，还是和你一起躲进小屋里的那阵凉风。",
+    autumn: "秋天把日子烤成了蜂蜜色。我想和你慢慢过，慢慢变老。",
+    winter: "外面下雪了。别怕冷，屋里有火，有我，还有一整晚的拥抱。"
+  };
+
+  const HOVER_LABELS = {
+    bed: "床 · 躺下休息",
+    chairLeft: "椅子 · 坐下休息",
+    chairRight: "椅子 · 坐下休息",
+    envelope: "桌上的信 · 读一读",
+    gift: "生日礼物 · 拆开看看"
+  };
+
+  /* ------------------------------------------------------------------ *
+   * helpers
+   * ------------------------------------------------------------------ */
+
+  function clamp(v, min, max) {
+    return Math.max(min, Math.min(max, v));
+  }
+
+  function esc(value) {
+    return String(value == null ? "" : value)
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;")
+      .replace(/'/g, "&#39;");
+  }
+
+  function pick(list, avoid) {
+    if (!list || !list.length) return "";
+    if (list.length === 1) return list[0];
+    let value = list[Math.floor(Math.random() * list.length)];
+    let guard = 0;
+    while (value === avoid && guard < 8) {
+      value = list[Math.floor(Math.random() * list.length)];
+      guard++;
+    }
+    return value;
+  }
+
+  function himName() {
+    return (state.data.names.him || "").trim() || "我";
+  }
+
+  function herName() {
+    return (state.data.names.her || "").trim() || "你";
+  }
+
+  function otherKey() {
+    return state.controlled === "her" ? "him" : "her";
+  }
+
+  function otherDisplay() {
+    const key = otherKey();
+    const custom = (state.data.names[key] || "").trim();
+    if (custom) return custom;
+    return key === "him" ? "他" : "她";
+  }
+
+  function controlledChar() {
+    return state.characters[state.controlled];
+  }
+
+  function otherChar() {
+    return state.characters[otherKey()];
+  }
+
+  function isDoorLocked() {
+    return Boolean(window.CABIN_DOOR && window.CABIN_DOOR.isLocked());
+  }
+
+  function saveData() {
+    try {
+      const payload = Object.assign({}, state.data, { version: 1 });
+      window.localStorage.setItem(STORAGE_KEY, JSON.stringify(payload));
+    } catch (err) {
+      // Private mode / blocked storage should never break the cabin.
+    }
+  }
+
+  function applyIdentity() {
+    const title = (state.data.cabinName || "").trim() || "我们的小屋";
+    cabinTitle.textContent = title;
+    document.title = title + (state.snapshot && state.snapshot.isBirthday ? " · 生日快乐" : " · 四季都和你一起");
+  }
+
+  /* ------------------------------------------------------------------ *
+   * sound
+   * ------------------------------------------------------------------ */
+
+  const audio = (function () {
+    const AudioCtor = window.AudioContext || window.webkitAudioContext;
+    let ac = null;
+    let master = null;
+    let enabled = Boolean(state.data.sound);
+    let timer = null;
+    let step = 0;
+    const SCALES = {
+      spring: [261.63, 329.63, 392.0, 440.0, 523.25],
+      summer: [293.66, 369.99, 440.0, 493.88, 587.33],
+      autumn: [220.0, 261.63, 329.63, 392.0, 440.0],
+      winter: [174.61, 220.0, 261.63, 349.23, 392.0]
+    };
+    const PATTERN = [0, 2, 4, 3, 2, 4, 1, 0];
+
+    function ensure() {
+      if (!AudioCtor) return null;
+      if (!ac) {
+        ac = new AudioCtor();
+        master = ac.createGain();
+        master.gain.value = 0.085;
+        master.connect(ac.destination);
+      }
+      if (ac.state === "suspended") ac.resume().catch(function () {});
+      return ac;
+    }
+
+    function tone(freq, duration, type, volume, delay) {
+      if (!enabled) return;
+      const context = ensure();
+      if (!context) return;
+      const start = context.currentTime + (delay || 0);
+      const osc = context.createOscillator();
+      const gain = context.createGain();
+      osc.type = type || "sine";
+      osc.frequency.setValueAtTime(freq, start);
+      gain.gain.setValueAtTime(0.0001, start);
+      gain.gain.exponentialRampToValueAtTime(Math.max(0.001, volume || 0.04), start + 0.02);
+      gain.gain.exponentialRampToValueAtTime(0.0001, start + duration);
+      osc.connect(gain);
+      gain.connect(master);
+      osc.start(start);
+      osc.stop(start + duration + 0.05);
+    }
+
+    function next() {
+      if (!enabled) return;
+      window.clearTimeout(timer);
+      if (!document.hidden && !state.modalOpen) {
+        const scale = SCALES[state.snapshot.seasonKey] || SCALES.autumn;
+        const phase = state.snapshot.phase.key;
+        const slow = phase === "night" || phase === "evening";
+        const note = scale[PATTERN[step % PATTERN.length]] * (step % 8 >= 4 ? 2 : 1);
+        tone(note, slow ? 2.1 : 1.6, "sine", 0.032);
+        if (step % 4 === 0) {
+          tone(scale[0] / 2, slow ? 2.8 : 2.2, "sine", 0.024);
+        }
+        if (step % 6 === 3) {
+          tone(scale[4] * 2, 1.2, "triangle", 0.012);
+        }
+        step++;
+      }
+      const phase = state.snapshot.phase.key;
+      timer = window.setTimeout(next, phase === "night" || phase === "evening" ? 2350 : 1750);
+    }
+
+    function setEnabled(on) {
+      if (on && !AudioCtor) {
+        showToast("这个浏览器暂时不支持小屋的声音。");
+        return false;
+      }
+      enabled = Boolean(on);
+      if (enabled) {
+        ensure();
+        window.clearTimeout(timer);
+        next();
+      } else {
+        window.clearTimeout(timer);
+      }
+      updateSoundUi();
+      return enabled;
+    }
+
+    function unlock() {
+      if (enabled) {
+        ensure();
+        if (!timer) next();
+      }
+    }
+
+    function sfx(name) {
+      if (!enabled) return;
+      if (name === "talk") {
+        tone(523.25, 0.5, "triangle", 0.035, 0);
+        tone(659.25, 0.65, "triangle", 0.028, 0.09);
+      } else if (name === "letter") {
+        tone(440, 0.6, "sine", 0.035, 0);
+        tone(554.37, 0.7, "sine", 0.03, 0.1);
+        tone(659.25, 0.9, "sine", 0.025, 0.2);
+      } else if (name === "gift") {
+        [523.25, 659.25, 783.99, 1046.5].forEach(function (f, i) {
+          tone(f, 0.8, "triangle", 0.03, i * 0.08);
+        });
+      } else if (name === "sit") {
+        tone(392, 0.7, "sine", 0.03, 0);
+        tone(493.88, 0.8, "sine", 0.024, 0.08);
+      } else if (name === "sleep") {
+        tone(261.63, 1.6, "sine", 0.03, 0);
+        tone(196, 2.0, "sine", 0.026, 0.18);
+      } else if (name === "toggle") {
+        tone(587.33, 0.4, "sine", 0.03, 0);
+      }
+    }
+
+    return {
+      setEnabled,
+      unlock,
+      sfx,
+      isEnabled: function () { return enabled; },
+      supported: Boolean(AudioCtor)
+    };
+  })();
+
+  function updateSoundUi() {
+    const on = audio.isEnabled();
+    soundBtn.classList.toggle("is-on", on);
+    soundBtn.classList.toggle("is-off", !on);
+    soundBtn.setAttribute("aria-pressed", on ? "true" : "false");
+    soundBtn.setAttribute("aria-label", on ? "关闭背景音乐" : "开启背景音乐");
+    soundBtn.title = on ? "关闭背景音乐" : "开启背景音乐";
+  }
+
+  function toggleSound() {
+    const next = !audio.isEnabled();
+    const applied = audio.setEnabled(next);
+    if (applied === false) return;
+    state.data.sound = next;
+    saveData();
+    if (next) audio.sfx("toggle");
+    showToast(next ? "小屋的音乐响起来了。" : "小屋安静下来了。", 2200);
+  }
+
+  /* ------------------------------------------------------------------ *
+   * time + hud
+   * ------------------------------------------------------------------ */
+
+  function updateSnapshot(force) {
+    const previousSeason = state.lastSeasonKey;
+    const previousPhase = state.lastPhaseKey;
+    const snap = D.getRealSnapshot(nowDate());
+    state.snapshot = snap;
+
+    if (snap.isBirthday) {
+      const birthdayYear = snap.date.getFullYear();
+      if (state.data.candlesYear !== birthdayYear) {
+        state.data.candlesYear = birthdayYear;
+        state.data.candlesBlown = false;
+        saveData();
+      }
+    }
+    state.cakeLit = Boolean(snap.isBirthday && !state.data.candlesBlown);
+
+    const hudKey = [
+      snap.seasonKey,
+      snap.dateLabel,
+      snap.timeLabel,
+      snap.phase.key,
+      snap.daysToNext
+    ].join("|");
+
+    if (force || hudKey !== state.lastHudKey) {
+      state.lastHudKey = hudKey;
+      applyHud(snap);
+    }
+
+    if (previousSeason && previousSeason !== snap.seasonKey) {
+      onSeasonChange(snap);
+    }
+    if (previousPhase && previousPhase !== snap.phase.key) {
+      onPhaseChange(snap);
+    }
+
+    state.lastSeasonKey = snap.seasonKey;
+    state.lastPhaseKey = snap.phase.key;
+  }
+
+  function applyHud(snap) {
+    document.body.dataset.season = snap.seasonKey;
+    seasonIcon.textContent = snap.season.icon;
+    seasonLabel.textContent = snap.season.name;
+    dayLabel.textContent = snap.dateLabel;
+    timeIcon.textContent = snap.phase.icon;
+    timeLabelEl.textContent = snap.timeLabel;
+    const todayFestival = snap.todayFestivals && snap.todayFestivals[0];
+    seasonLineEl.textContent = snap.isBirthday
+      ? (todayFestival ? "今天是生日，也是" + todayFestival.name + "。" + todayFestival.note : "今天是生日。桌上有只属于你的蛋糕。")
+      : (todayFestival ? "今天是" + todayFestival.name + "。" + todayFestival.note : snap.season.subtitle);
+    if (birthdayCountdown && birthdayCountdownText) {
+      const countdownText = snap.isBirthday
+        ? "今天生日 · 蛋糕在桌上"
+        : "距离生日还有 " + snap.daysUntilBirthday + " 天";
+      birthdayCountdownText.textContent = countdownText;
+      birthdayCountdown.classList.toggle("is-today", snap.isBirthday);
+      birthdayCountdown.title = snap.isBirthday
+        ? "生日快乐，桌上有蛋糕"
+        : "生日是 " + snap.birthdayLabel + "，还有 " + snap.daysUntilBirthday + " 天";
+      birthdayCountdown.setAttribute("aria-label", countdownText);
+    }
+    if (festivalCountdown && festivalCountdownText) {
+      const nextFestival = snap.nextFestival;
+      if (todayFestival) {
+        festivalCountdownText.textContent = "今天" + todayFestival.name;
+        festivalCountdown.classList.add("is-today");
+        festivalCountdown.title = "今天" + todayFestival.name + "：" + todayFestival.note;
+        if (festivalCountdownIcon) festivalCountdownIcon.textContent = todayFestival.icon;
+      } else if (nextFestival) {
+        festivalCountdownText.textContent = "距离" + nextFestival.name + "还有 " + nextFestival.days + " 天";
+        festivalCountdown.classList.remove("is-today");
+        festivalCountdown.title = nextFestival.name + "：" + nextFestival.note + " · 点击看全部节日";
+        if (festivalCountdownIcon) festivalCountdownIcon.textContent = nextFestival.icon;
+      } else {
+        festivalCountdownText.textContent = "传统节日";
+        festivalCountdown.classList.remove("is-today");
+        if (festivalCountdownIcon) festivalCountdownIcon.textContent = "🏮";
+      }
+      festivalCountdown.setAttribute("aria-label", festivalCountdownText.textContent + "，查看全部节日");
+    }
+    footerQuote.textContent = snap.isBirthday
+      ? "今天是生日 · 蛋糕和灯都为你亮着"
+      : (todayFestival
+        ? "今天是" + todayFestival.name + " · 小屋换上了节日装饰"
+        : "四季与现实同步 · 距离" + snap.nextSeason.name + "还有 " + snap.daysToNext + " 天");
+    document.title = (state.data.cabinName || "我们的小屋") + (snap.isBirthday ? " · 生日快乐" : " · 四季都和你一起");
+
+    seasonChip.title = snap.season.name + " · 点开看看此刻的四季";
+    dayChip.title = snap.weekday + " · 现实时间 " + snap.dateLabel;
+    timeChip.title = snap.phase.name + " · 现实时间 " + snap.timeLabel;
+    dayChip.setAttribute("aria-label", "现实日期 " + snap.dateLabel + " " + snap.weekday);
+    timeChip.setAttribute("aria-label", "现实时间 " + snap.timeLabel + "，" + snap.phase.name);
+  }
+
+  function onSeasonChange(snap) {
+    state.lastSeasonKey = snap.seasonKey;
+    seasonFlash.classList.remove("is-active");
+    void seasonFlash.offsetWidth;
+    seasonFlash.classList.add("is-active");
+    window.setTimeout(function () { seasonFlash.classList.remove("is-active"); }, 950);
+    if (!state.modalOpen && !state.cutscene && !isDoorLocked()) {
+      showToast("季节走到了" + snap.season.name + "。小屋换了一种颜色。", 3600);
+      window.setTimeout(function () {
+        if (!state.modalOpen && !state.cutscene && !isDoorLocked() && !state.speech) {
+          showBubble("him", D.SEASON_ENTER_LINES[snap.seasonKey], 6200);
+        }
+      }, 900);
+    }
+  }
+
+  function onPhaseChange(snap) {
+    if (!state.modalOpen && !state.cutscene && !isDoorLocked()) {
+      showToast(snap.phase.hint, 3200);
+    }
+  }
+
+  /* ------------------------------------------------------------------ *
+   * pathfinding + movement
+   * ------------------------------------------------------------------ */
+
+  function isWalkable(x, y, radius) {
+    const r = radius == null ? 5 : radius;
+    if (x < 30 + r || x > 450 - r || y < 118 + r || y > 252 - r) return false;
+    for (let i = 0; i < SOLIDS.length; i++) {
+      const s = SOLIDS[i];
+      if (x + r > s.x && x - r < s.x + s.w && y + r > s.y && y - r < s.y + s.h) {
+        return false;
+      }
+    }
+    return true;
+  }
+
+  function cellCenter(cx, cy) {
+    return { x: cx * GRID + GRID / 2, y: cy * GRID + GRID / 2 };
+  }
+
+  function nearestCell(x, y) {
+    const baseX = clamp(Math.floor(x / GRID), 0, COLS - 1);
+    const baseY = clamp(Math.floor(y / GRID), 0, ROWS - 1);
+    let best = null;
+    let bestDist = Infinity;
+    for (let ring = 0; ring <= 10; ring++) {
+      for (let dy = -ring; dy <= ring; dy++) {
+        for (let dx = -ring; dx <= ring; dx++) {
+          if (Math.max(Math.abs(dx), Math.abs(dy)) !== ring) continue;
+          const cx = baseX + dx;
+          const cy = baseY + dy;
+          if (cx < 0 || cy < 0 || cx >= COLS || cy >= ROWS) continue;
+          const center = cellCenter(cx, cy);
+          if (!isWalkable(center.x, center.y, 5)) continue;
+          const d = (center.x - x) * (center.x - x) + (center.y - y) * (center.y - y);
+          if (d < bestDist) {
+            bestDist = d;
+            best = { cx, cy, x: center.x, y: center.y };
+          }
+        }
+      }
+      if (best) return best;
+    }
+    return null;
+  }
+
+  function lineClear(x0, y0, x1, y1) {
+    const dx = x1 - x0;
+    const dy = y1 - y0;
+    const dist = Math.hypot(dx, dy);
+    const steps = Math.max(1, Math.ceil(dist / 3));
+    for (let i = 0; i <= steps; i++) {
+      const t = i / steps;
+      if (!isWalkable(x0 + dx * t, y0 + dy * t, 5)) return false;
+    }
+    return true;
+  }
+
+  function findPath(sx, sy, tx, ty) {
+    const start = nearestCell(sx, sy);
+    const goal = nearestCell(tx, ty);
+    if (!start || !goal) return null;
+    const startIdx = start.cy * COLS + start.cx;
+    const goalIdx = goal.cy * COLS + goal.cx;
+    if (startIdx === goalIdx) {
+      return [{ x: goal.x, y: goal.y }];
+    }
+
+    const total = COLS * ROWS;
+    const g = new Float32Array(total);
+    g.fill(Infinity);
+    const came = new Int32Array(total);
+    came.fill(-1);
+    const closed = new Uint8Array(total);
+    const heap = [];
+
+    function heuristic(cx, cy) {
+      return Math.hypot(cx - goal.cx, cy - goal.cy);
+    }
+
+    function heapPush(item) {
+      heap.push(item);
+      let i = heap.length - 1;
+      while (i > 0) {
+        const p = (i - 1) >> 1;
+        if (heap[p].f <= heap[i].f) break;
+        const temp = heap[p];
+        heap[p] = heap[i];
+        heap[i] = temp;
+        i = p;
+      }
+    }
+
+    function heapPop() {
+      const top = heap[0];
+      const last = heap.pop();
+      if (heap.length && last) {
+        heap[0] = last;
+        let i = 0;
+        for (;;) {
+          const l = i * 2 + 1;
+          const r = l + 1;
+          let smallest = i;
+          if (l < heap.length && heap[l].f < heap[smallest].f) smallest = l;
+          if (r < heap.length && heap[r].f < heap[smallest].f) smallest = r;
+          if (smallest === i) break;
+          const temp = heap[i];
+          heap[i] = heap[smallest];
+          heap[smallest] = temp;
+          i = smallest;
+        }
+      }
+      return top;
+    }
+
+    g[startIdx] = 0;
+    heapPush({ idx: startIdx, f: heuristic(start.cx, start.cy) });
+
+    const dirs = [
+      [1, 0, 1], [-1, 0, 1], [0, 1, 1], [0, -1, 1],
+      [1, 1, 1.4142], [1, -1, 1.4142], [-1, 1, 1.4142], [-1, -1, 1.4142]
+    ];
+
+    while (heap.length) {
+      const current = heapPop();
+      if (!current) break;
+      const idx = current.idx;
+      if (closed[idx]) continue;
+      closed[idx] = 1;
+      if (idx === goalIdx) break;
+
+      const cx = idx % COLS;
+      const cy = Math.floor(idx / COLS);
+      for (let i = 0; i < dirs.length; i++) {
+        const dir = dirs[i];
+        const nx = cx + dir[0];
+        const ny = cy + dir[1];
+        if (nx < 0 || ny < 0 || nx >= COLS || ny >= ROWS) continue;
+        const center = cellCenter(nx, ny);
+        if (!isWalkable(center.x, center.y, 5)) continue;
+        if (dir[0] !== 0 && dir[1] !== 0) {
+          const sideA = cellCenter(cx + dir[0], cy);
+          const sideB = cellCenter(cx, cy + dir[1]);
+          if (!isWalkable(sideA.x, sideA.y, 5) || !isWalkable(sideB.x, sideB.y, 5)) continue;
+        }
+        const nIdx = ny * COLS + nx;
+        if (closed[nIdx]) continue;
+        const tentative = g[idx] + dir[2];
+        if (tentative < g[nIdx]) {
+          g[nIdx] = tentative;
+          came[nIdx] = idx;
+          heapPush({ idx: nIdx, f: tentative + heuristic(nx, ny) });
+        }
+      }
+    }
+
+    if (came[goalIdx] === -1 && goalIdx !== startIdx) return null;
+
+    const cells = [];
+    let cursor = goalIdx;
+    let guard = 0;
+    while (cursor !== -1 && guard < total + 5) {
+      const cx = cursor % COLS;
+      const cy = Math.floor(cursor / COLS);
+      cells.push(cellCenter(cx, cy));
+      if (cursor === startIdx) break;
+      cursor = came[cursor];
+      guard++;
+    }
+    if (guard >= total + 5) return null;
+    cells.reverse();
+
+    const points = [];
+    let anchorX = sx;
+    let anchorY = sy;
+    let i = 0;
+    while (i < cells.length) {
+      let j = cells.length - 1;
+      for (; j > i; j--) {
+        if (lineClear(anchorX, anchorY, cells[j].x, cells[j].y)) break;
+      }
+      const pt = cells[j];
+      points.push(pt);
+      anchorX = pt.x;
+      anchorY = pt.y;
+      i = j + 1;
+    }
+    return points;
+  }
+
+  function moveCharacter(ch, vx, vy, dt, speed) {
+    const mag = Math.hypot(vx, vy);
+    if (!mag) {
+      ch.moving = false;
+      return false;
+    }
+    const step = speed * dt;
+    const nx = (vx / mag) * step;
+    const ny = (vy / mag) * step;
+    let moved = false;
+
+    if (isWalkable(ch.x + nx, ch.y, 4.5)) {
+      ch.x += nx;
+      moved = true;
+    }
+    if (isWalkable(ch.x, ch.y + ny, 4.5)) {
+      ch.y += ny;
+      moved = true;
+    }
+
+    if (Math.abs(nx) > 0.05) ch.facing = nx > 0 ? "right" : "left";
+    ch.moving = moved;
+    if (moved) {
+      ch.anim += dt * 1.35;
+    }
+    return moved;
+  }
+
+  function followPath(ch, dt, speed, onDone) {
+    if (!ch.path || !ch.path.length) return false;
+    const target = ch.path[0];
+    const dx = target.x - ch.x;
+    const dy = target.y - ch.y;
+    const dist = Math.hypot(dx, dy);
+
+    if (dist < 2.2) {
+      ch.x = target.x;
+      ch.y = target.y;
+      ch.path.shift();
+      if (!ch.path.length) {
+        ch.path = null;
+        ch.moving = false;
+        if (onDone) onDone();
+      }
+      return true;
+    }
+
+    const beforeX = ch.x;
+    const beforeY = ch.y;
+    const step = Math.min(dist, speed * dt);
+    const moved = moveCharacter(ch, dx, dy, dt, speed);
+    if (!moved || (Math.abs(ch.x - beforeX) < 0.01 && Math.abs(ch.y - beforeY) < 0.01)) {
+      // If a corner is too tight, stop rather than vibrate forever.
+      ch.path = null;
+      ch.moving = false;
+      return false;
+    }
+    if (step < 0.01) return true;
+    return true;
+  }
+
+  function beginKeyboardMove() {
+    if (state.modalOpen || state.cutscene || state.sleeping) return false;
+    if (state.sit) standUp(false);
+    const ch = controlledChar();
+    if (ch) ch.path = null;
+    state.pending = null;
+    state.marker = null;
+    return true;
+  }
+
+  function inputVector() {
+    const left = state.input.left ? 1 : 0;
+    const right = state.input.right ? 1 : 0;
+    const up = state.input.up ? 1 : 0;
+    const down = state.input.down ? 1 : 0;
+    return { x: right - left, y: down - up };
+  }
+
+  function updateControlled(dt) {
+    if (isDoorLocked() || state.modalOpen || state.cutscene || state.sleeping) {
+      const ch = controlledChar();
+      if (ch) ch.moving = false;
+      return;
+    }
+    const ch = controlledChar();
+    if (!ch) return;
+    if (state.sit) {
+      ch.moving = false;
+      return;
+    }
+
+    const vec = inputVector();
+    if (vec.x || vec.y) {
+      if (ch.path) ch.path = null;
+      state.pending = null;
+      state.marker = null;
+      moveCharacter(ch, vec.x, vec.y, dt, SPEED);
+      return;
+    }
+
+    if (ch.path) {
+      followPath(ch, dt, SPEED, onControlledPathDone);
+    } else {
+      ch.moving = false;
+    }
+  }
+
+  function onControlledPathDone() {
+    const pending = state.pending;
+    if (!pending) return;
+    const ch = controlledChar();
+    if (!ch) {
+      state.pending = null;
+      state.marker = null;
+      return;
+    }
+
+    if (pending.type === "partner") {
+      const other = otherChar();
+      if (other && Math.hypot(ch.x - other.x, ch.y - other.y) < 48) {
+        state.pending = null;
+        state.marker = null;
+        talkToPartner();
+      } else {
+        state.pending = null;
+        state.marker = null;
+        showToast("他刚刚走开了一点，再点一次吧。", 2300);
+      }
+      return;
+    }
+
+    const layout = S.LAYOUT[pending.key];
+    if (!layout) {
+      state.pending = null;
+      state.marker = null;
+      return;
+    }
+    const target = layout.interact;
+    const dist = Math.hypot(ch.x - target.x, ch.y - target.y);
+    state.pending = null;
+    state.marker = null;
+    if (dist <= 38) {
+      performInteraction(pending.key);
+    } else {
+      showToast("再靠近一点，才能碰到它。", 2200);
+    }
+  }
+
+  function updateCompanion(dt) {
+    if (isDoorLocked() || state.modalOpen || state.cutscene || state.sleeping) {
+      const other = otherChar();
+      if (other) other.moving = false;
+      return;
+    }
+    const partner = otherChar();
+    const leader = controlledChar();
+    if (!partner || !leader) return;
+
+    state.partnerHold = Math.max(0, state.partnerHold - dt);
+    if (state.partnerHold > 0) {
+      partner.moving = false;
+      return;
+    }
+
+    if (partner.path) {
+      followPath(partner, dt, COMPANION_SPEED, null);
+      return;
+    }
+
+    const dist = Math.hypot(partner.x - leader.x, partner.y - leader.y);
+    const desired = state.sit ? 39 : 48;
+    if (dist < desired + 12) {
+      partner.moving = false;
+      return;
+    }
+
+    state.companionTimer -= dt;
+    if (state.companionTimer > 0) {
+      partner.moving = false;
+      return;
+    }
+    state.companionTimer = 0.8;
+
+    const angle = Math.atan2(partner.y - leader.y, partner.x - leader.x);
+    const targetX = leader.x + Math.cos(angle) * desired;
+    const targetY = leader.y + Math.sin(angle) * desired * 0.8;
+    const path = findPath(partner.x, partner.y, targetX, targetY);
+    if (path) {
+      partner.path = path;
+      followPath(partner, dt, COMPANION_SPEED, null);
+    }
+  }
+
+  function updateCharacters(dt) {
+    if (isDoorLocked()) {
+      state.characters.her.moving = false;
+      state.characters.him.moving = false;
+      refreshNear();
+      updateBubblePosition();
+      return;
+    }
+    updateControlled(dt);
+    updateCompanion(dt);
+    Object.keys(state.characters).forEach(function (key) {
+      const ch = state.characters[key];
+      ch.hop = Math.max(0, ch.hop - dt * 10);
+    });
+    refreshNear();
+    updateBubblePosition();
+    if (state.speech && performance.now() > state.speech.until) {
+      hideBubble();
+    }
+    if (state.partnerHold <= 0) {
+      state.ambientHeartTimer -= dt;
+      if (state.ambientHeartTimer <= 0) {
+        state.ambientHeartTimer = 10 + Math.random() * 8;
+        const other = otherChar();
+        if (otherKey() === "him" && other && Math.hypot(other.x - controlledChar().x, other.y - controlledChar().y) < 110) {
+          S.burstHearts(other.x, other.y - 28, 1);
+        }
+      }
+    }
+  }
+
+  /* ------------------------------------------------------------------ *
+   * proximity + interaction
+   * ------------------------------------------------------------------ */
+
+  function actionLabel(key) {
+    if (key === "bed") return "躺下休息";
+    if (key === "chairLeft" || key === "chairRight") return "坐下休息";
+    if (key === "envelope") return state.data.letterRead ? "再读一遍那封信" : "读桌上的信";
+    if (key === "gift") {
+      if (state.snapshot.isBirthday) {
+        return state.data.candlesBlown ? "看看生日蛋糕" : "吹蜡烛许愿";
+      }
+      return state.data.giftOpened ? "再看看生日礼物" : "拆开生日礼物";
+    }
+    if (key === "partner") return "和" + otherDisplay() + "说说话";
+    if (key === "stand") return "站起身";
+    return "互动";
+  }
+
+  function hoverLabel(key) {
+    if (key === "gift") {
+      return state.snapshot.isBirthday ? "生日蛋糕 · 吹蜡烛许愿" : "生日礼物 · 拆开看看";
+    }
+    return HOVER_LABELS[key] || "互动";
+  }
+
+  function getNearby() {
+    if (state.sit) {
+      return state.controlled === state.sit.who
+        ? { key: "stand", label: "站起身", distance: 0 }
+        : null;
+    }
+    const ch = controlledChar();
+    if (!ch) return null;
+    const list = [];
+
+    ["bed", "chairLeft", "chairRight", "envelope", "gift"].forEach(function (key) {
+      const layout = S.LAYOUT[key];
+      if (!layout) return;
+      const d = Math.hypot(ch.x - layout.interact.x, ch.y - layout.interact.y);
+      if (d < 31) {
+        list.push({ key: key, label: actionLabel(key), distance: d });
+      }
+    });
+
+    const other = otherChar();
+    if (other) {
+      const d = Math.hypot(ch.x - other.x, ch.y - other.y);
+      if (d < 38) {
+        list.push({ key: "partner", label: actionLabel("partner"), distance: d - 2 });
+      }
+    }
+
+    list.sort(function (a, b) { return a.distance - b.distance; });
+    return list[0] || null;
+  }
+
+  function refreshNear() {
+    if (isDoorLocked() || state.modalOpen || state.cutscene || state.sleeping) {
+      interactHint.hidden = true;
+      state.lastNearKey = null;
+      state.near = null;
+      return;
+    }
+    const near = getNearby();
+    state.near = near;
+    const nearKey = near ? near.key + ":" + near.label : null;
+    if (nearKey !== state.lastNearKey) {
+      state.lastNearKey = nearKey;
+      if (near) {
+        interactText.textContent = near.label;
+        interactHint.hidden = false;
+        interactHint.setAttribute("aria-label", "互动：" + near.label);
+      } else {
+        interactHint.hidden = true;
+      }
+    }
+  }
+
+  function interactNearest() {
+    if (isDoorLocked() || state.modalOpen || state.cutscene || state.sleeping) return;
+    if (state.sit) {
+      standUp(true);
+      return;
+    }
+    refreshNear();
+    const near = state.near;
+    if (!near) {
+      showToast("再走近一点，才能碰到它。", 1900);
+      return;
+    }
+    if (near.key === "partner") {
+      talkToPartner();
+      return;
+    }
+    performInteraction(near.key);
+  }
+
+  function performInteraction(key) {
+    if (state.modalOpen || state.cutscene || state.sleeping) return;
+    if (key === "bed") {
+      openSleepPrompt();
+    } else if (key === "chairLeft" || key === "chairRight") {
+      sitDown(key);
+    } else if (key === "envelope") {
+      openLetter();
+    } else if (key === "gift") {
+      openGift();
+    }
+  }
+
+  function requestApproach(key) {
+    if (state.modalOpen || state.cutscene || state.sleeping) return;
+    if (state.sit) standUp(false);
+
+    const ch = controlledChar();
+    if (!ch) return;
+    ch.path = null;
+    state.pending = null;
+    state.marker = null;
+
+    if (key === "partner") {
+      const other = otherChar();
+      if (!other) return;
+      const d = Math.hypot(ch.x - other.x, ch.y - other.y);
+      if (d < 38) {
+        talkToPartner();
+        return;
+      }
+      state.partnerHold = 5;
+      const path = findPath(ch.x, ch.y, other.x, other.y);
+      if (!path) {
+        showToast("好像过不去，换条路试试。", 2100);
+        return;
+      }
+      ch.path = path;
+      state.pending = { type: "partner" };
+      state.marker = { x: other.x, y: other.y + 3 };
+      return;
+    }
+
+    const layout = S.LAYOUT[key];
+    if (!layout) return;
+    const target = layout.interact;
+    const d = Math.hypot(ch.x - target.x, ch.y - target.y);
+    if (d < 30) {
+      performInteraction(key);
+      return;
+    }
+    const path = findPath(ch.x, ch.y, target.x, target.y);
+    if (!path) {
+      showToast("那里好像过不去，换个方向试试。", 2100);
+      return;
+    }
+    ch.path = path;
+    state.pending = { type: "object", key: key };
+    state.marker = { x: target.x, y: target.y + 3 };
+  }
+
+  function moveToFloor(x, y) {
+    if (state.modalOpen || state.cutscene || state.sleeping) return;
+    if (state.sit) standUp(false);
+    const ch = controlledChar();
+    if (!ch) return;
+    state.pending = null;
+    state.marker = null;
+    const cell = nearestCell(x, y);
+    if (!cell) return;
+    const path = findPath(ch.x, ch.y, cell.x, cell.y);
+    if (!path) {
+      ch.path = null;
+      showToast("那里好像过不去，换个方向试试。", 1900);
+      return;
+    }
+    ch.path = path;
+    state.marker = { x: cell.x, y: cell.y + 3 };
+  }
+
+  function sitDown(chairKey) {
+    const ch = controlledChar();
+    if (!ch) return;
+    const layout = S.LAYOUT[chairKey];
+    if (!layout) return;
+    ch.x = layout.interact.x;
+    ch.y = layout.interact.y;
+    ch.facing = chairKey === "chairLeft" ? "right" : "left";
+    ch.moving = false;
+    ch.path = null;
+    state.pending = null;
+    state.marker = null;
+    state.sit = { who: state.controlled, chair: chairKey };
+    state.partnerHold = 1.5;
+    showBubble(state.controlled, pick(D.SIT_LINES), 4300);
+    S.burstHearts(ch.x, ch.y - 24, 4);
+    audio.sfx("sit");
+    updateStatus();
+    refreshNear();
+  }
+
+  function standUp(withLine) {
+    if (!state.sit) return;
+    const chairKey = state.sit.chair;
+    const who = state.sit.who;
+    const ch = state.characters[who];
+    state.sit = null;
+    if (ch) {
+      const layout = S.LAYOUT[chairKey];
+      if (layout) {
+        ch.x = layout.interact.x;
+        ch.y = layout.interact.y;
+      }
+      ch.moving = false;
+      ch.path = null;
+      if (withLine) showBubble(who, "坐够啦，活动一下。", 2800);
+    }
+    updateStatus();
+    refreshNear();
+  }
+
+  function switchControl() {
+    if (state.modalOpen || state.cutscene || state.sleeping) return;
+    if (state.sit) standUp(false);
+    const previous = state.controlled;
+    state.controlled = otherKey();
+    state.characters.her.path = null;
+    state.characters.him.path = null;
+    state.pending = null;
+    state.marker = null;
+    state.partnerHold = 2.2;
+    state.companionTimer = 1.8;
+    hideBubble();
+    updateStatus();
+    refreshNear();
+    showToast("现在由「" + (previous === "her" ? himName() : herName()) + "」行动。", 2100);
+    audio.sfx("toggle");
+  }
+
+  function talkToPartner() {
+    if (state.modalOpen || state.cutscene || state.sleeping) return;
+    const key = otherKey();
+    const other = otherChar();
+    if (!other) return;
+    state.partnerHold = 2.4;
+
+    if (key === "him") {
+      const seasonLines = D.SEASON_LOVE_LINES[state.snapshot.seasonKey] || [];
+      const pool = D.LOVE_LINES.concat(seasonLines);
+      const line = pick(pool, state.lastLoveLine);
+      state.lastLoveLine = line;
+      showBubble("him", line, 6600);
+      other.hop = 2.4;
+      S.burstHearts(other.x, other.y - 30, 7);
+    } else {
+      const line = pick(D.HER_REPLIES, state.lastHerLine);
+      state.lastHerLine = line;
+      showBubble("her", line, 6000);
+      other.hop = 1.8;
+      S.burstHearts(other.x, other.y - 28, 5);
+    }
+    audio.sfx("talk");
+  }
+
+  /* ------------------------------------------------------------------ *
+   * speech + toast
+   * ------------------------------------------------------------------ */
+
+  function showBubble(who, text, duration) {
+    if (isDoorLocked() || state.modalOpen || state.cutscene) return;
+    const ch = state.characters[who];
+    if (!ch || !text) return;
+
+    window.clearTimeout(bubbleTimer);
+    window.clearTimeout(hideBubbleTimer);
+    if (state.speech && state.speech.node) {
+      state.speech.node.remove();
+    }
+
+    const node = document.createElement("div");
+    node.className = "speech-bubble";
+    const speaker = document.createElement("div");
+    speaker.className = "speech-speaker";
+    speaker.textContent = who === "him" ? himName() : herName();
+    const body = document.createElement("p");
+    body.className = "speech-text";
+    body.textContent = text;
+    node.appendChild(speaker);
+    node.appendChild(body);
+    bubbleLayer.appendChild(node);
+
+    state.speech = {
+      who: who,
+      text: text,
+      node: node,
+      until: performance.now() + (duration || 5600)
+    };
+    positionBubble();
+    window.requestAnimationFrame(function () {
+      if (state.speech && state.speech.node === node) node.classList.add("is-visible");
+    });
+  }
+
+  function positionBubble() {
+    if (!state.speech || !state.speech.node) return;
+    const ch = state.characters[state.speech.who];
+    if (!ch) return;
+    const left = clamp((ch.x / W) * 100, 18, 82);
+    const top = clamp(((ch.y - 37) / H) * 100, 16, 88);
+    state.speech.node.style.left = left + "%";
+    state.speech.node.style.top = top + "%";
+  }
+
+  function updateBubblePosition() {
+    if (state.speech) positionBubble();
+  }
+
+  function hideBubble(immediate) {
+    if (!state.speech) {
+      if (immediate && bubbleLayer) bubbleLayer.innerHTML = "";
+      return;
+    }
+    const node = state.speech.node;
+    state.speech = null;
+    window.clearTimeout(hideBubbleTimer);
+    if (node) {
+      node.classList.remove("is-visible");
+      if (immediate) {
+        node.remove();
+      } else {
+        hideBubbleTimer = window.setTimeout(function () { node.remove(); }, 220);
+      }
+    }
+  }
+
+  function showToast(text, duration) {
+    if (!toastEl) return;
+    window.clearTimeout(toastTimer);
+    toastEl.textContent = text;
+    toastEl.classList.add("is-visible");
+    toastTimer = window.setTimeout(function () {
+      toastEl.classList.remove("is-visible");
+    }, duration || 2600);
+  }
+
+  function updateStatus() {
+    let text = "";
+    if (state.sit) {
+      text = "正坐在椅子上休息。按方向键或 E 起身。";
+    } else if (state.controlled === "him") {
+      text = "现在由「" + (state.data.names.him || "我") + "」行动 · Tab 换回" + herName() + "。";
+    } else {
+      text = "轻点地板走走；靠近桌子、床、椅子或" + otherDisplay() + "，按 E 互动。";
+    }
+    if (text !== state.lastStatus) {
+      state.lastStatus = text;
+      statusLine.textContent = text;
+    }
+  }
+
+  /* ------------------------------------------------------------------ *
+   * click / hover
+   * ------------------------------------------------------------------ */
+
+  function canvasPoint(event) {
+    const rect = canvas.getBoundingClientRect();
+    return {
+      x: ((event.clientX - rect.left) / rect.width) * W,
+      y: ((event.clientY - rect.top) / rect.height) * H
+    };
+  }
+
+  function hitTest(x, y) {
+    const other = otherChar();
+    if (other) {
+      if (x > other.x - 12 && x < other.x + 12 && y > other.y - 35 && y < other.y + 5) {
+        return { type: "partner", key: "partner" };
+      }
+    }
+    const order = ["gift", "envelope", "chairRight", "chairLeft", "bed"];
+    for (let i = 0; i < order.length; i++) {
+      const key = order[i];
+      const hit = S.LAYOUT[key] && S.LAYOUT[key].hit;
+      if (!hit) continue;
+      if (x > hit.x && x < hit.x + hit.w && y > hit.y && y < hit.y + hit.h) {
+        return { type: "object", key: key };
+      }
+    }
+    return null;
+  }
+
+  function updateHover(event) {
+    if (state.modalOpen || state.cutscene || state.sleeping) {
+      clearHover();
+      return;
+    }
+    const p = canvasPoint(event);
+    const target = hitTest(p.x, p.y);
+    hoverTipTarget = target;
+    state.hover = target ? (target.type === "partner" ? "npc" : target.key) : null;
+    canvas.classList.toggle("is-pointing", Boolean(target));
+
+    if (!target) {
+      hoverTip.hidden = true;
+      return;
+    }
+    const stageRect = stage.getBoundingClientRect();
+    const left = clamp(((event.clientX - stageRect.left) / stageRect.width) * 100, 8, 92);
+    const top = clamp(((event.clientY - stageRect.top) / stageRect.height) * 100, 12, 92);
+    hoverTip.style.left = left + "%";
+    hoverTip.style.top = top + "%";
+    hoverTip.textContent = target.type === "partner"
+      ? (otherDisplay() + " · 说说话")
+      : hoverLabel(target.key);
+    hoverTip.hidden = false;
+  }
+
+  function clearHover() {
+    state.hover = null;
+    hoverTipTarget = null;
+    hoverTip.hidden = true;
+    canvas.classList.remove("is-pointing");
+  }
+
+  function onCanvasPointerDown(event) {
+    if (isDoorLocked() || state.modalOpen || state.cutscene || state.sleeping) return;
+    if (event.pointerType === "mouse" && event.button !== 0) return;
+    event.preventDefault();
+    canvas.focus({ preventScroll: true });
+    hoverTip.hidden = true;
+    const p = canvasPoint(event);
+    const target = hitTest(p.x, p.y);
+    if (target) {
+      if (target.type === "partner") {
+        requestApproach("partner");
+      } else {
+        requestApproach(target.key);
+      }
+    } else {
+      moveToFloor(p.x, p.y);
+    }
+  }
+
+  /* ------------------------------------------------------------------ *
+   * modal shell
+   * ------------------------------------------------------------------ */
+
+  function openModal(kind, html, onClose) {
+    if (state.modalOpen) return;
+    hideBubble(true);
+    clearHover();
+    state.modalOpen = true;
+    state.modalKind = kind;
+    state.input.up = false;
+    state.input.down = false;
+    state.input.left = false;
+    state.input.right = false;
+    const ch = controlledChar();
+    if (ch) {
+      ch.path = null;
+      ch.moving = false;
+    }
+    state.pending = null;
+    state.marker = null;
+    interactHint.hidden = true;
+
+    modalContent.innerHTML = html;
+    modalOnClose = onClose || null;
+    overlay.hidden = false;
+    overlay.scrollTop = 0;
+    modal.scrollTop = 0;
+    void overlay.offsetWidth;
+    window.requestAnimationFrame(function () {
+      overlay.classList.add("is-visible");
+      const focusTarget = modalContent.querySelector("[data-autofocus]") || modalClose;
+      if (focusTarget) focusTarget.focus({ preventScroll: true });
+    });
+  }
+
+  function closeModal() {
+    if (!state.modalOpen) return;
+    state.modalOpen = false;
+    state.modalKind = null;
+    overlay.classList.remove("is-visible");
+    const callback = modalOnClose;
+    modalOnClose = null;
+    window.setTimeout(function () {
+      if (!state.modalOpen) {
+        overlay.hidden = true;
+        modalContent.innerHTML = "";
+      }
+      if (callback) callback();
+      refreshNear();
+      canvas.focus({ preventScroll: true });
+    }, 190);
+  }
+
+  modalClose.addEventListener("click", closeModal);
+  overlay.addEventListener("pointerdown", function (event) {
+    if (event.target === overlay) closeModal();
+  });
+  modalContent.addEventListener("click", function (event) {
+    const closer = event.target.closest("[data-close]");
+    if (closer) {
+      event.preventDefault();
+      closeModal();
+    }
+  });
+
+  /* ------------------------------------------------------------------ *
+   * letter
+   * ------------------------------------------------------------------ */
+
+  function openLetter() {
+    if (state.modalOpen) return;
+    const snap = state.snapshot;
+    const wasRead = state.data.letterRead;
+    state.data.letterRead = true;
+    saveData();
+    const seasonLine = LETTER_SEASON_LINES[snap.seasonKey] || "";
+    const customNote = (state.data.letterNote || "").trim();
+    const noteLine = customNote
+      ? customNote
+      : "以后也请多多指教，我最喜欢的" + (herName() === "你" ? "你" : herName()) + "。";
+    const birthday = herName() === "你"
+      ? "生日快乐，我的宝贝。愿你新的一岁，被爱包围，万事顺意。"
+      : "生日快乐，" + herName() + "。愿你新的一岁，被爱包围，万事顺意。";
+
+    const html = [
+      '<p class="modal-kicker">A LETTER FOR YOU · 见字如面</p>',
+      '<h2 id="modalTitle">给最爱的' + esc(herName()) + "</h2>",
+      '<p class="modal-sub">桌上的信，被你轻轻拆开了。</p>',
+      '<div class="letter-wrap">',
+      '<div class="letter-head"><h3>见字如面</h3><span class="letter-date">' + esc(snap.dateLabel) + " · " + esc(snap.season.name) + "</span></div>",
+      '<div class="letter-body">',
+      "<p>这间小屋，是我一点一点想出来的：窗边的光、壁炉的火、桌上这封你正在读的信，还有每次你推门进来时，我假装平静的心跳。</p>",
+      "<p>春天想和你看花开，夏天想和你听雨，秋天想和你踩落叶，冬天想把你冰凉的手塞进我的口袋。</p>",
+      '<p class="letter-emphasis">' + esc(seasonLine) + "</p>",
+      "<p>如果日子很长，我们就慢慢过；如果世界很大，我们就常常回家。</p>",
+      "<p>" + esc(birthday) + "</p>",
+      "<p>" + esc(noteLine) + "</p>",
+      "</div>",
+      '<div class="letter-sign">永远爱你的' + esc(himName()) + "<small>写在我们的小屋里</small></div>",
+      '<div class="letter-stamp" aria-hidden="true">♥</div>',
+      '<div class="wax-seal" aria-hidden="true">♥</div>',
+      "</div>",
+      '<div class="modal-actions"><button class="pixel-btn" type="button" data-close data-autofocus>把信收好</button><span class="field-hint">这封信会一直留在桌上，随时可以再读。</span></div>'
+    ].join("");
+
+    openModal("letter", html, function () {
+      if (!wasRead) {
+        S.burstHearts(controlledChar().x, controlledChar().y - 28, 5);
+        showBubble("her", "信我看完啦，收进心里了。", 4600);
+      }
+    });
+    if (!wasRead) audio.sfx("letter");
+  }
+
+  /* ------------------------------------------------------------------ *
+   * gift
+   * ------------------------------------------------------------------ */
+
+  function openGift() {
+    if (state.modalOpen) return;
+    if (state.snapshot.isBirthday) {
+      openBirthdayCake();
+    } else {
+      openGiftBox();
+    }
+  }
+
+  function openBirthdayCake() {
+    const year = state.snapshot.date.getFullYear();
+    const newCake = state.data.cakeOpenedYear !== year;
+    state.data.cakeOpenedYear = year;
+    if (state.data.candlesYear !== year) {
+      state.data.candlesYear = year;
+      state.data.candlesBlown = false;
+    }
+    state.data.giftOpened = true;
+    saveData();
+
+    const note = (state.data.giftNote || "").trim() || "以后的每一个生日，我都想陪你过。";
+    const blown = Boolean(state.data.candlesBlown);
+    const her = herName() === "你" ? "我的宝贝" : herName();
+
+    const html = [
+      '<p class="modal-kicker">HAPPY BIRTHDAY · ' + esc(state.snapshot.birthdayLabel) + "</p>",
+      '<h2 id="modalTitle">生日快乐，' + esc(her) + "</h2>",
+      '<p class="modal-sub">今天的桌上没有别的，只有一块等了整整一年的蛋糕。</p>',
+      '<div class="gift-layout">',
+      '<div class="gift-scene' + (blown ? " is-blown" : "") + '" id="giftScene" aria-hidden="true">',
+      '<div class="cake">',
+      '<div class="cake-plate"></div>',
+      '<div class="cake-base"></div>',
+      '<div class="cake-frosting"></div>',
+      '<div class="candle candle-a"><span class="flame"></span></div>',
+      '<div class="candle candle-b"><span class="flame"></span></div>',
+      "</div>",
+      "</div>",
+      '<div class="gift-copy">',
+      "<h3>一块只属于今天的蛋糕</h3>",
+      '<p class="gift-note">' + esc(note) + "</p>",
+      '<p class="gift-from">—— ' + esc(himName()) + "</p>",
+      "</div>",
+      "</div>",
+      '<div class="modal-actions">',
+      '<button class="pixel-btn" type="button" id="blowCandles" data-autofocus' + (blown ? " disabled" : "") + ">",
+      blown ? "愿望已经许好啦" : "吹灭蜡烛，许个愿",
+      "</button>",
+      '<button class="pixel-btn secondary" type="button" data-close>把蛋糕收好</button>',
+      "</div>",
+      '<p class="field-hint" style="margin-top:10px">蛋糕只在 12 月 22 日出现。蜡烛吹灭后，愿望会留到明年。</p>'
+    ].join("");
+
+    openModal("gift", html, function () {
+      S.burstHearts(controlledChar().x, controlledChar().y - 30, 4);
+      showBubble("her", "蛋糕很甜。愿望也是。", 4600);
+    });
+
+    if (newCake) {
+      S.burstSparkles(305, 178, 18);
+      audio.sfx("gift");
+    }
+
+    const blow = document.getElementById("blowCandles");
+    const scene = document.getElementById("giftScene");
+    if (blow && !blown) {
+      blow.addEventListener("click", function () {
+        state.data.candlesBlown = true;
+        state.data.candlesYear = year;
+        state.cakeLit = false;
+        saveData();
+        if (scene) {
+          scene.classList.add("is-blown");
+          sprinkleConfetti(scene);
+        }
+        blow.disabled = true;
+        blow.textContent = "愿望已经许好啦";
+        S.burstConfetti(305, 178, 32);
+        S.burstHearts(305, 178, 6);
+        audio.sfx("gift");
+        showToast("愿望会慢慢实现的。", 2600);
+      });
+    }
+  }
+
+  function openGiftBox() {
+    const newlyOpened = !state.data.giftOpened;
+    state.data.giftOpened = true;
+    saveData();
+    const note = (state.data.giftNote || "").trim() || "以后的每一个生日，我都想陪你过。";
+
+    const html = [
+      '<p class="modal-kicker">A PRESENT FOR 12.22 · 生日礼物</p>',
+      '<h2 id="modalTitle">一份藏起来的生日礼物</h2>',
+      '<p class="modal-sub">今天是平常的一天。距离 ' + esc(state.snapshot.birthdayLabel) + ' 还有 ' + state.snapshot.daysUntilBirthday + ' 天，礼物盒先放在桌上，等到那天再变成蛋糕。</p>',
+      '<div class="gift-layout">',
+      '<div class="gift-scene" aria-hidden="true">',
+      '<div class="gift-box-art">',
+      '<span class="gift-box-lid"></span>',
+      '<span class="gift-box-body"></span>',
+      '<span class="gift-box-ribbon"></span>',
+      '<span class="gift-box-bow"></span>',
+      "</div>",
+      "</div>",
+      '<div class="gift-copy">',
+      "<h3>12 月 22 日，等你来拆</h3>",
+      '<p class="gift-note">' + esc(note) + "</p>",
+      '<p class="gift-from">—— ' + esc(himName()) + "</p>",
+      "</div>",
+      "</div>",
+      '<div class="modal-actions"><button class="pixel-btn" type="button" data-close data-autofocus>把礼物收好</button></div>',
+      '<p class="field-hint" style="margin-top:10px">生日蛋糕只在 12 月 22 日出现。那天桌上会亮起蜡烛。</p>'
+    ].join("");
+
+    openModal("gift", html, function () {
+      S.burstHearts(controlledChar().x, controlledChar().y - 30, 3);
+      showBubble("her", "礼物盒先放在这里。生日那天，桌上会有蛋糕。", 4600);
+    });
+
+    if (newlyOpened) {
+      S.burstSparkles(305, 174, 14);
+      audio.sfx("gift");
+    }
+  }
+
+  function sprinkleConfetti(container) {
+    const colors = ["#d8783e", "#f0b34f", "#e58ca3", "#9fc9bd", "#739bb0", "#f6d6ae"];
+    for (let i = 0; i < 30; i++) {
+      const piece = document.createElement("span");
+      piece.className = "confetti-piece";
+      piece.style.background = colors[i % colors.length];
+      piece.style.setProperty("--dx", (Math.random() * 180 - 90) + "px");
+      piece.style.setProperty("--dy", (Math.random() * -150 - 30) + "px");
+      piece.style.setProperty("--rot", (Math.random() * 540 - 270) + "deg");
+      piece.style.animationDelay = (Math.random() * 0.08) + "s";
+      container.appendChild(piece);
+      window.setTimeout(function () { piece.remove(); }, 1700);
+    }
+  }
+
+  /* ------------------------------------------------------------------ *
+   * sleep
+   * ------------------------------------------------------------------ */
+
+  function openSleepPrompt() {
+    if (state.modalOpen || state.cutscene) return;
+    const night = state.snapshot.phase.key === "night" || state.snapshot.phase.key === "evening";
+    const title = night ? "要躺下睡一会儿吗？" : "要躺下休息一会儿吗？";
+    const sub = night
+      ? "夜深了。把今天放在床边，和小屋一起安静下来。"
+      : "现在还是白天。小睡一会儿也好，醒来时再一起看窗外的光。";
+    const html = [
+      '<p class="modal-kicker">TAKE A REST · 休息一会儿</p>',
+      '<h2 id="modalTitle">' + title + "</h2>",
+      '<p class="modal-sub">' + sub + "</p>",
+      '<div class="rest-card">',
+      '<span class="rest-icon" aria-hidden="true">☾</span>',
+      "<div><strong>小屋的时间与现实同步</strong><p>躺下只是休息，不会把真实的时间拨快。醒来以后，窗外还是此刻的天色。</p></div>",
+      "</div>",
+      '<div class="modal-actions">',
+      '<button class="pixel-btn" type="button" id="confirmSleep" data-autofocus>躺下</button>',
+      '<button class="pixel-btn secondary" type="button" data-close>再待一会儿</button>',
+      "</div>"
+    ].join("");
+
+    openModal("sleep", html);
+    const confirm = document.getElementById("confirmSleep");
+    if (confirm) {
+      confirm.addEventListener("click", function () {
+        closeModal();
+        window.setTimeout(startSleep, 190);
+      });
+    }
+  }
+
+  function startSleep() {
+    if (state.cutscene || state.sleeping) return;
+    if (state.sit) standUp(false);
+    clearSleepTimers();
+    state.cutscene = true;
+    state.sleeping = { who: state.controlled };
+    state.pending = null;
+    state.marker = null;
+    state.partnerHold = 0;
+    hideBubble(true);
+    interactHint.hidden = true;
+    state.input.up = false;
+    state.input.down = false;
+    state.input.left = false;
+    state.input.right = false;
+    const ch = controlledChar();
+    if (ch) {
+      ch.path = null;
+      ch.moving = false;
+      ch.x = 92;
+      ch.y = 176;
+    }
+
+    const other = otherChar();
+    if (other) {
+      other.path = null;
+      other.moving = false;
+      other.x = 158;
+      other.y = 187;
+      other.facing = "left";
+    }
+
+    const night = state.snapshot.phase.key === "night" || state.snapshot.phase.key === "evening";
+    nightTitle.textContent = night ? "晚安，好梦" : "小憩一会儿";
+    nightSub.textContent = "这一刻，只属于我们。";
+    nightVeil.classList.add("is-active");
+    audio.sfx("sleep");
+    S.burstZzz(88, 112);
+
+    sleepTimers.push(window.setTimeout(function () {
+      nightSub.textContent = "现实的时间还在走，小屋陪你停一停。";
+    }, 1300));
+
+    sleepTimers.push(window.setTimeout(function () {
+      nightVeil.classList.remove("is-active");
+    }, 2850));
+
+    sleepTimers.push(window.setTimeout(function () {
+      state.sleeping = null;
+      state.cutscene = false;
+      const wakeCh = controlledChar();
+      if (wakeCh) {
+        wakeCh.x = 136;
+        wakeCh.y = 176;
+        wakeCh.facing = "right";
+        wakeCh.moving = false;
+      }
+      refreshNear();
+      updateStatus();
+      const line = pick(night ? WAKE_LINES.night : WAKE_LINES.day);
+      window.setTimeout(function () {
+        if (!state.modalOpen && !state.cutscene) {
+          if (otherKey() === "him") {
+            showBubble("him", line, 5200);
+          } else {
+            showBubble("her", line, 5200);
+          }
+          S.burstHearts(otherChar().x, otherChar().y - 28, 3);
+        }
+      }, 700);
+    }, 3700));
+  }
+
+  function clearSleepTimers() {
+    sleepTimers.forEach(function (id) { window.clearTimeout(id); });
+    sleepTimers = [];
+  }
+
+  /* ------------------------------------------------------------------ *
+   * calendar / settings / about
+   * ------------------------------------------------------------------ */
+
+  function openCalendar() {
+    if (state.modalOpen) return;
+    const snap = state.snapshot;
+    const steps = D.SEASON_ORDER.map(function (key) {
+      const season = D.SEASONS[key];
+      return '<div class="season-step' + (key === snap.seasonKey ? " is-active" : "") + '">' +
+        '<span aria-hidden="true">' + season.icon + "</span>" +
+        "<b>" + season.name + "</b>" +
+        "</div>";
+    }).join("");
+    const progress = Math.round((snap.dayOfSeason / snap.seasonLength) * 100);
+    const isPreview = Boolean(previewDate);
+
+    const html = [
+      '<p class="modal-kicker">REAL TIME · 与现实同步</p>',
+      '<h2 id="modalTitle">此刻，' + snap.season.name + "</h2>",
+      '<p class="modal-sub">小屋的四季和昼夜，直接跟着你设备上的现实时间走。你什么时候来，它就是什么天色。</p>',
+      '<div class="now-card">',
+      '<div class="now-icon" aria-hidden="true">' + snap.season.icon + "</div>",
+      '<div class="now-copy"><strong>' + esc(snap.dateLabel) + " " + snap.weekday + " · " + snap.timeLabel + "</strong>",
+      "<p>" + snap.phase.name + " · " + esc(snap.phase.hint) + "</p></div>",
+      '<span class="live-pill">' + (isPreview ? "PREVIEW" : "LIVE") + "</span>",
+      "</div>",
+      '<div class="season-strip">' + steps + "</div>",
+      '<div class="season-progress"><span style="width:' + progress + '%"></span></div>',
+      '<p class="season-count">' + snap.season.name + "已经走过 " + progress + "% · 距离" + snap.nextSeason.name + "还有 " + snap.daysToNext + " 天</p>",
+      '<div class="birthday-count-card' + (snap.isBirthday ? " is-today" : "") + '">',
+      '<span class="birthday-count-icon" aria-hidden="true">🎂</span>',
+      "<div><strong>" + (snap.isBirthday ? "今天生日 · 蛋糕在桌上" : "距离生日还有 " + snap.daysUntilBirthday + " 天") + "</strong>",
+      "<small>生日是 " + esc(snap.birthdayLabel) + " · 生日蛋糕只在当天出现</small></div>",
+      "</div>",
+      '<div class="modal-section"><p class="modal-section-title">小屋的光照节奏</p>',
+      '<div class="light-grid">',
+      "<div><span>天亮</span><b>约 " + esc(D.formatClock(snap.sunrise - 40)) + "</b></div>",
+      "<div><span>日出</span><b>约 " + esc(snap.sunriseLabel) + "</b></div>",
+      "<div><span>日落</span><b>约 " + esc(snap.sunsetLabel) + "</b></div>",
+      "<div><span>夜深</span><b>22:30</b></div>",
+      "</div>",
+      '<p class="real-note">小屋不会拨快时间，也没有“穿越”按钮。桌上的信、礼物和灯，会一直等你回来。</p>',
+      "</div>",
+      '<div class="modal-actions"><button class="pixel-btn" type="button" data-close data-autofocus>知道啦</button></div>'
+    ].join("");
+    openModal("calendar", html);
+  }
+
+  function festivalDateLabel(festival) {
+    const sameYear = festival.year === state.snapshot.date.getFullYear();
+    return (sameYear ? "" : festival.year + "年") + festival.month + "月" + festival.day + "日";
+  }
+
+  function openFestivals() {
+    if (state.modalOpen) return;
+    const snap = state.snapshot;
+    const festivals = snap.festivals || [];
+    const todayFestivals = snap.todayFestivals || [];
+    const today = todayFestivals[0] || null;
+    const upcoming = festivals.find(function (festival) { return !festival.isToday; }) || null;
+    const focus = today || upcoming || festivals[0] || null;
+
+    const cards = festivals.map(function (festival, index) {
+      const isNext = !today && index === 0;
+      const classes = "festival-card" +
+        (festival.isToday ? " is-today" : "") +
+        (isNext ? " is-next" : "");
+      const daysText = festival.isToday ? "今天" : festival.days + " 天";
+      return '<div class="' + classes + '">' +
+        '<div class="festival-card-top">' +
+        '<span class="festival-card-icon" aria-hidden="true">' + festival.icon + "</span>" +
+        '<div class="festival-card-name"><strong>' + esc(festival.name) + "</strong>" +
+        "<small>" + esc(festivalDateLabel(festival)) + "</small></div>" +
+        '<span class="festival-card-days">' + daysText + "</span>" +
+        "</div>" +
+        '<p class="festival-card-note">' + esc(festival.note) + "</p>" +
+        "</div>";
+    }).join("");
+
+    const focusHtml = focus
+      ? '<div class="festival-now' + (today ? " is-today" : "") + '">' +
+        '<span class="festival-now-icon" aria-hidden="true">' + focus.icon + "</span>" +
+        "<div><strong>" + (today ? "今天" + esc(focus.name) : "下一个节日 · " + esc(focus.name)) + "</strong>" +
+        "<p>" + esc(focus.note) + "</p>" +
+        "<small>" + (today ? "就是今天，小屋已经换好了装饰" : "还有 " + focus.days + " 天") + "</small></div>" +
+        "</div>"
+      : "";
+
+    const html = [
+      '<p class="modal-kicker">FESTIVALS · 岁时记</p>',
+      '<h2 id="modalTitle">节日日历</h2>',
+      '<p class="modal-sub">传统节日和公历节日都在这里，日期按现实时间计算。每个节日当天，小屋会换上对应的装饰和吃食。</p>',
+      focusHtml,
+      '<div class="festival-grid">' + cards + "</div>",
+      '<p class="real-note">农历日期按常用的农历历法换算，清明、冬至按节气日期计算，寒食在清明前一天。小年分北方腊月廿三和南方腊月廿四。节日当天 0 点会自动换景，不需要刷新。</p>',
+      '<div class="modal-actions"><button class="pixel-btn" type="button" data-close data-autofocus>知道啦</button></div>'
+    ].join("");
+    openModal("festivals", html);
+  }
+
+  function openSettings() {
+    if (state.modalOpen) return;
+    const html = [
+      '<p class="modal-kicker">LITTLE SETTINGS · 小屋设置</p>',
+      '<h2 id="modalTitle">把小屋变成你们的样子</h2>',
+      '<p class="modal-sub">名字和悄悄话只会留在这台设备的浏览器里。留空时，就用「我」和「你」。</p>',
+      '<form class="settings-form" id="settingsForm">',
+      '<label class="field"><span>小屋的名字</span><input id="setCabin" maxlength="24" value="' + esc(state.data.cabinName || "我们的小屋") + '" autocomplete="off"></label>',
+      '<div class="field-row">',
+      '<label class="field"><span>他的称呼</span><input id="setHim" maxlength="12" value="' + esc(state.data.names.him || "") + '" placeholder="默认：我" autocomplete="off"></label>',
+      '<label class="field"><span>她的称呼</span><input id="setHer" maxlength="12" value="' + esc(state.data.names.her || "") + '" placeholder="默认：你" autocomplete="off"></label>',
+      "</div>",
+      '<label class="field"><span>信末想加的一句话</span><textarea id="setLetter" maxlength="180" placeholder="例如：以后也请多多指教，我最喜欢的你。">' + esc(state.data.letterNote || "") + "</textarea></label>",
+      '<label class="field"><span>生日礼物里的话</span><textarea id="setGift" maxlength="220" placeholder="写一句只属于你们的话">' + esc(state.data.giftNote || "") + "</textarea></label>",
+      '<p class="field-hint">保存后，桌子上的信和礼物会立刻用上新的名字与话。</p>',
+      '<div class="settings-foot"><button class="pixel-btn" type="submit" data-autofocus>保存小屋</button><button class="reset-btn" type="button" id="resetCabin">重置小屋记忆</button></div>',
+      "</form>"
+    ].join("");
+
+    openModal("settings", html);
+    const form = document.getElementById("settingsForm");
+    if (form) {
+      form.addEventListener("submit", function (event) {
+        event.preventDefault();
+        state.data.cabinName = (document.getElementById("setCabin").value || "").trim().slice(0, 24) || "我们的小屋";
+        state.data.names.him = (document.getElementById("setHim").value || "").trim().slice(0, 12);
+        state.data.names.her = (document.getElementById("setHer").value || "").trim().slice(0, 12);
+        state.data.letterNote = (document.getElementById("setLetter").value || "").trim().slice(0, 180);
+        state.data.giftNote = (document.getElementById("setGift").value || "").trim().slice(0, 220) || D.DEFAULTS.giftNote;
+        saveData();
+        applyIdentity();
+        updateStatus();
+        closeModal();
+        showToast("小屋记住啦。", 2400);
+      });
+    }
+    const reset = document.getElementById("resetCabin");
+    if (reset) {
+      reset.addEventListener("click", function () {
+        const sure = window.confirm("要重置这间小屋的记忆吗？\n名字、信和礼物会回到最初的样子，季节与时间仍然跟随现实。");
+        if (!sure) return;
+        try {
+          window.localStorage.removeItem(STORAGE_KEY);
+        } catch (err) {
+          // ignore
+        }
+        state.data = JSON.parse(JSON.stringify(D.DEFAULTS));
+        state.data.sound = false;
+        audio.setEnabled(false);
+        applyIdentity();
+        updateSoundUi();
+        closeModal();
+        updateStatus();
+        showToast("小屋回到最初的样子了。", 2600);
+      });
+    }
+  }
+
+  function openAbout() {
+    if (state.modalOpen) return;
+    const html = [
+      '<p class="modal-kicker">ABOUT THIS CABIN · 关于这里</p>',
+      '<h2 id="modalTitle">一间只属于你们的小屋</h2>',
+      '<div class="about-card">',
+      '<p class="about-quote">“四季会变，小屋的灯一直亮着。”</p>',
+      "<p>这间像素小屋，是为她搭的。窗边的光、壁炉的火、桌上的信和生日礼物，都是留给她的小小机关。</p>",
+      "<p>季节和昼夜读取设备上的现实时间：春天、夏天、秋天、冬天，清晨、午后、黄昏、深夜。不需要调时钟，她来的那一刻，就是小屋的时刻。</p>",
+      "<p>可以走走、坐下、躺一会儿，也可以点一点「我」，听一句随机的喜欢。按 <kbd>Tab</kbd> 还能换人，让他也走两步。</p>",
+      "<p>名字、信件、礼物和读过的记忆只保存在这台设备的浏览器里，不会上传到任何地方。把地址收藏起来，它就一直在。</p>",
+      '<div class="about-meta"><span class="meta-tag">WASD / 方向键 · 移动</span><span class="meta-tag">E · 互动</span><span class="meta-tag">Tab · 换人</span><span class="meta-tag">现实时间 · 同步</span></div>',
+      "</div>",
+      '<div class="modal-actions"><button class="pixel-btn" type="button" data-close data-autofocus>回到小屋</button></div>'
+    ].join("");
+    openModal("about", html);
+  }
+
+  async function shareCabin() {
+    const url = window.location.href;
+    const shareData = {
+      title: (state.data.cabinName || "我们的小屋") + " · 四季都和你一起",
+      text: "给你留了一间小屋。桌上的信和生日礼物，等你来拆。",
+      url: url
+    };
+    if (navigator.share) {
+      try {
+        await navigator.share(shareData);
+        return;
+      } catch (err) {
+        if (err && err.name === "AbortError") return;
+      }
+    }
+    try {
+      await navigator.clipboard.writeText(url);
+      showToast("小屋的地址复制好啦。", 2600);
+    } catch (err) {
+      showToast("把浏览器地址栏里的链接复制给她吧。", 3200);
+    }
+  }
+
+  /* ------------------------------------------------------------------ *
+   * keyboard, touch, buttons
+   * ------------------------------------------------------------------ */
+
+  const KEY_DIRS = {
+    ArrowUp: "up",
+    ArrowDown: "down",
+    ArrowLeft: "left",
+    ArrowRight: "right",
+    w: "up",
+    a: "left",
+    s: "down",
+    d: "right"
+  };
+
+  function onKeyDown(event) {
+    const tag = event.target && event.target.tagName ? event.target.tagName : "";
+    if (isDoorLocked()) return;
+    if (event.key === "Escape") {
+      if (state.modalOpen) {
+        closeModal();
+        return;
+      }
+      if (state.sit) {
+        standUp(true);
+        return;
+      }
+      return;
+    }
+    if (state.modalOpen) return;
+    if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return;
+    if (state.cutscene || state.sleeping) return;
+
+    if ((event.key === " " || event.key === "Enter") && tag === "BUTTON") return;
+
+    if (event.key === "Tab") {
+      event.preventDefault();
+      if (!event.repeat) switchControl();
+      return;
+    }
+
+    if (event.key === "e" || event.key === "E" || event.key === " ") {
+      event.preventDefault();
+      if (!event.repeat) interactNearest();
+      return;
+    }
+
+    if (event.key === "m" || event.key === "M") {
+      if (!event.repeat) toggleSound();
+      return;
+    }
+
+    const key = event.key.length === 1 ? event.key.toLowerCase() : event.key;
+    const dir = KEY_DIRS[key];
+    if (dir) {
+      event.preventDefault();
+      if (state.sit) standUp(false);
+      state.input[dir] = true;
+      const ch = controlledChar();
+      if (ch) ch.path = null;
+      state.pending = null;
+      state.marker = null;
+    }
+  }
+
+  function onKeyUp(event) {
+    const key = event.key.length === 1 ? event.key.toLowerCase() : event.key;
+    const dir = KEY_DIRS[key];
+    if (dir) state.input[dir] = false;
+  }
+
+  function clearInputs() {
+    state.input.up = false;
+    state.input.down = false;
+    state.input.left = false;
+    state.input.right = false;
+  }
+
+  document.addEventListener("keydown", onKeyDown, { passive: false });
+  document.addEventListener("keyup", onKeyUp);
+  window.addEventListener("blur", clearInputs);
+  document.addEventListener("visibilitychange", function () {
+    if (document.hidden) clearInputs();
+    if (!document.hidden) updateSnapshot(true);
+  });
+
+  let pointerUnlocked = false;
+  function unlockAudioOnce() {
+    if (pointerUnlocked) return;
+    pointerUnlocked = true;
+    audio.unlock();
+  }
+  window.addEventListener("pointerdown", unlockAudioOnce, { once: true });
+  window.addEventListener("keydown", unlockAudioOnce, { once: true });
+
+  document.querySelectorAll(".dpad-btn").forEach(function (button) {
+    const dir = button.dataset.dir;
+    function press(event) {
+      event.preventDefault();
+      if (state.modalOpen || state.cutscene || state.sleeping) return;
+      if (button.setPointerCapture) {
+        try { button.setPointerCapture(event.pointerId); } catch (err) {}
+      }
+      if (state.sit) standUp(false);
+      const ch = controlledChar();
+      if (ch) ch.path = null;
+      state.pending = null;
+      state.marker = null;
+      state.input[dir] = true;
+    }
+    function release(event) {
+      if (event) event.preventDefault();
+      state.input[dir] = false;
+    }
+    button.addEventListener("pointerdown", press);
+    button.addEventListener("pointerup", release);
+    button.addEventListener("pointercancel", release);
+    button.addEventListener("lostpointercapture", function () { state.input[dir] = false; });
+    button.addEventListener("contextmenu", function (e) { e.preventDefault(); });
+  });
+
+  canvas.addEventListener("pointerdown", onCanvasPointerDown);
+  canvas.addEventListener("pointermove", function (event) {
+    if (event.pointerType && event.pointerType !== "mouse") return;
+    updateHover(event);
+  });
+  canvas.addEventListener("pointerleave", clearHover);
+
+  actionBtn.addEventListener("click", interactNearest);
+  interactHint.addEventListener("click", interactNearest);
+  seasonChip.addEventListener("click", openCalendar);
+  dayChip.addEventListener("click", openCalendar);
+  timeChip.addEventListener("click", openCalendar);
+  if (festivalCountdown) festivalCountdown.addEventListener("click", openFestivals);
+  settingsBtn.addEventListener("click", openSettings);
+  soundBtn.addEventListener("click", toggleSound);
+  aboutBtn.addEventListener("click", openAbout);
+  shareBtn.addEventListener("click", shareCabin);
+
+  document.querySelectorAll(".quick-btn").forEach(function (button) {
+    button.addEventListener("click", function () {
+      if (state.modalOpen || state.cutscene || state.sleeping) return;
+      const action = button.dataset.action;
+      if (action === "switch") switchControl();
+      if (action === "letter") requestApproach("envelope");
+      if (action === "gift") requestApproach("gift");
+      if (action === "festivals") openFestivals();
+      if (action === "calendar") openCalendar();
+    });
+  });
+
+  /* ------------------------------------------------------------------ *
+   * startup
+   * ------------------------------------------------------------------ */
+
+  function initialGreeting() {
+    if (state.hasGreeted || isDoorLocked()) return;
+    state.hasGreeted = true;
+    window.setTimeout(function () {
+      if (isDoorLocked() || state.modalOpen || state.cutscene) return;
+      const phase = state.snapshot.phase.key;
+      const pool = D.NPC_GREETINGS[phase] || D.NPC_GREETINGS.day;
+      const todayFestival = state.snapshot.todayFestivals && state.snapshot.todayFestivals[0];
+      let line;
+      if (todayFestival) {
+        line = state.snapshot.isBirthday
+          ? "今天是生日，也是" + todayFestival.name + "。" + todayFestival.note
+          : "今天是" + todayFestival.name + "。" + todayFestival.note;
+      } else {
+        line = state.hadSaved
+          ? pick(pool)
+          : "你回来啦。桌上有给你的信和生日礼物，慢慢看。";
+      }
+      showBubble("him", line, 6500);
+      if (!state.hadSaved) {
+        window.setTimeout(function () {
+          if (!isDoorLocked() && !state.modalOpen && !state.cutscene && state.speech) {
+            showToast("轻点地板或按方向键走走。靠近东西后，点「互动」或按 E。", 4200);
+          }
+        }, 1500);
+      }
+    }, 1100);
+  }
+
+  function init() {
+    applyIdentity();
+    updateSnapshot(true);
+    updateSoundUi();
+    updateStatus();
+    refreshNear();
+    if (!isDoorLocked()) initialGreeting();
+  }
+
+  let lastFrame = performance.now();
+  function frame(now) {
+    const dt = Math.min(0.06, Math.max(0, (now - lastFrame) / 1000));
+    lastFrame = now;
+    updateSnapshot(false);
+    updateCharacters(dt);
+    S.draw(ctx, state, now, dt);
+    window.requestAnimationFrame(frame);
+  }
+
+  init();
+  window.requestAnimationFrame(frame);
+
+  window.addEventListener("cabin:unlock", function () {
+    state.hasGreeted = false;
+    updateSnapshot(true);
+    updateStatus();
+    refreshNear();
+    initialGreeting();
+    if (window.matchMedia && window.matchMedia("(pointer: fine)").matches) {
+      try {
+        canvas.focus({ preventScroll: true });
+      } catch (err) {
+        // ignore
+      }
+    }
+  });
+
+  window.addEventListener("cabin:lock", function () {
+    clearInputs();
+    hideBubble(true);
+    state.pending = null;
+    state.marker = null;
+    state.hasGreeted = false;
+    state.near = null;
+    state.lastNearKey = null;
+    interactHint.hidden = true;
+    if (state.modalOpen) closeModal();
+  });
+
+  if ("serviceWorker" in navigator && (location.protocol === "http:" || location.protocol === "https:")) {
+    window.addEventListener("load", function () {
+      navigator.serviceWorker.register("sw.js").catch(function () {});
+    });
+  }
+
+  window.CABIN_GAME = {
+    getState: function () { return state; },
+    getSnapshot: function () { return state.snapshot; },
+    actions: {
+      switchControl: switchControl,
+      interactNearest: interactNearest,
+      openCalendar: openCalendar,
+      openFestivals: openFestivals,
+      openLetter: openLetter,
+      openGift: openGift,
+      openSleepPrompt: openSleepPrompt,
+      talkToPartner: talkToPartner,
+      requestApproach: requestApproach,
+      moveToFloor: moveToFloor,
+      sitDown: sitDown,
+      standUp: standUp
+    },
+    setPreviewDate: function (value) {
+      previewDate = value ? new Date(value) : null;
+      updateSnapshot(true);
+    }
+  };
+})();

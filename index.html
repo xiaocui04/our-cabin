@@ -1,0 +1,227 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta name="theme-color" content="#2b211d">
+  <meta name="description" content="一间会走过春夏秋冬的小屋。为她留的灯，一直亮着。">
+  <meta name="robots" content="noindex, nofollow">
+  <meta property="og:title" content="我们的小屋 · 四季都和你一起">
+  <meta property="og:description" content="一间像素小屋，藏着四季、昼夜、一封信和一份生日礼物。">
+  <meta property="og:type" content="website">
+  <meta property="og:image" content="og-cover.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="我们的小屋 · 四季都和你一起">
+  <meta name="twitter:description" content="一间像素小屋，藏着四季、昼夜、一封信和一份生日礼物。">
+  <meta name="twitter:image" content="og-cover.png">
+  <title>我们的小屋 · 四季都和你一起</title>
+  <script>
+    try {
+      if (window.localStorage && window.localStorage.getItem("our-cabin-door-v1") === "open") {
+        document.documentElement.setAttribute("data-door", "open");
+      }
+    } catch (err) {}
+  </script>
+  <link rel="icon" href="favicon.svg" type="image/svg+xml">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body data-season="autumn">
+  <div class="page-atmosphere" aria-hidden="true">
+    <span class="atmo-blob blob-a"></span>
+    <span class="atmo-blob blob-b"></span>
+    <span class="atmo-dots"></span>
+  </div>
+
+  <div class="door-screen" id="doorScreen" aria-hidden="false">
+    <div class="door-glow" aria-hidden="true"></div>
+    <section class="door-card" role="dialog" aria-modal="true" aria-labelledby="doorTitle">
+      <div class="door-illustration" aria-hidden="true">
+        <svg viewBox="0 0 88 96" width="88" height="96" shape-rendering="crispEdges" focusable="false">
+          <rect x="17" y="21" width="54" height="65" fill="#f4dfbc" stroke="#4b3025" stroke-width="2"/>
+          <path d="M8 25 L44 2 L80 25 L74 31 L44 12 L14 31 Z" fill="#9c4937"/>
+          <rect x="38" y="4" width="12" height="4" fill="#c46b4f"/>
+          <rect x="27" y="42" width="34" height="44" fill="#5f4130" stroke="#4b3025" stroke-width="2"/>
+          <rect x="30" y="45" width="28" height="41" fill="#986548"/>
+          <rect x="33" y="49" width="22" height="2" fill="#bb835c"/>
+          <rect x="33" y="78" width="22" height="2" fill="#7d513c"/>
+          <path d="M44 59 l3 4 4-4 4 5-8 8-8-8 z" fill="#e4a28e"/>
+          <rect x="56" y="64" width="3" height="3" fill="#ffe1a0"/>
+          <rect x="18" y="84" width="52" height="4" fill="#5d4130"/>
+          <rect x="22" y="88" width="44" height="4" fill="#75523c"/>
+          <rect x="68" y="28" width="1" height="13" fill="#5d4130"/>
+          <rect x="64" y="40" width="9" height="3" fill="#6f4c35"/>
+          <rect x="65" y="43" width="7" height="7" fill="#ffd58a"/>
+          <rect x="66" y="41" width="5" height="2" fill="#ffedb3"/>
+          <rect x="61" y="50" width="15" height="2" fill="#4b3025"/>
+          <rect x="66" y="54" width="1" height="6" fill="#5d4130"/>
+          <rect x="64" y="60" width="5" height="8" fill="#8f5f43"/>
+          <rect x="65" y="61" width="3" height="5" fill="#f3c47d"/>
+          <rect x="12" y="61" width="12" height="20" fill="#b87052"/>
+          <rect x="14" y="63" width="8" height="16" fill="#d18a65"/>
+          <rect x="14" y="63" width="8" height="2" fill="#e7a97d"/>
+          <rect x="17" y="56" width="2" height="8" fill="#5f7a4e"/>
+          <rect x="13" y="53" width="8" height="6" fill="#7fa064"/>
+          <rect x="78" y="62" width="1" height="22" fill="#5d4130"/>
+          <rect x="73" y="58" width="10" height="7" fill="#6f8d5a"/>
+          <rect x="75" y="55" width="7" height="6" fill="#91aa6d"/>
+        </svg>
+      </div>
+      <p class="door-kicker">THE CABIN DOOR · 小屋暗号</p>
+      <h2 id="doorTitle">我们的小屋</h2>
+      <p class="door-sub">门没有锁，只是留了一句只有我们知道的暗号。</p>
+      <form class="door-form" id="doorForm" novalidate>
+        <label class="sr-only" for="doorInput">小屋暗号</label>
+        <input
+          class="door-input"
+          id="doorInput"
+          name="cabin-passphrase"
+          type="text"
+          inputmode="text"
+          autocomplete="off"
+          autocapitalize="off"
+          spellcheck="false"
+          maxlength="24"
+          placeholder="轻声说出暗号…"
+        >
+        <button class="door-submit" id="doorSubmit" type="submit">敲门 <span aria-hidden="true">→</span></button>
+      </form>
+      <p class="door-hint" id="doorHint">提示：只有我们知道的三个字。</p>
+      <p class="door-error" id="doorError" role="status" aria-live="polite"></p>
+      <p class="door-note">四季会变，灯一直亮着。</p>
+    </section>
+    <p class="door-foot">如果忘了暗号，去问给你这间小屋的人。</p>
+  </div>
+
+  <main class="app">
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-house" aria-hidden="true">
+          <span class="house-roof"></span>
+          <span class="house-body"><i class="house-window"></i><i class="house-door"></i></span>
+          <span class="house-heart">♥</span>
+        </div>
+        <div class="brand-copy">
+          <p class="eyebrow">OUR LITTLE CABIN</p>
+          <h1 id="cabinTitle">我们的小屋</h1>
+          <p class="season-line" id="seasonLine">把日子烤成蜂蜜色，慢慢过。</p>
+          <div class="countdown-pills">
+            <p class="birthday-countdown" id="birthdayCountdown" title="生日是 12 月 22 日">
+              <span class="birthday-countdown-icon" aria-hidden="true">🎂</span>
+              <span id="birthdayCountdownText">距离生日还有 4 天</span>
+            </p>
+            <button class="festival-countdown" id="festivalCountdown" type="button" title="查看全部节日">
+              <span class="festival-countdown-icon" id="festivalCountdownIcon" aria-hidden="true">🏮</span>
+              <span id="festivalCountdownText">距离冬至还有 4 天</span>
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <div class="hud" role="group" aria-label="小屋时间与设置">
+        <button class="chip season-chip" id="seasonChip" type="button" title="切换季节">
+          <span class="chip-icon" id="seasonIcon" aria-hidden="true">🍁</span>
+          <span id="seasonLabel">秋天</span>
+        </button>
+        <button class="chip" id="dayChip" type="button" title="查看现实时间与季节">
+          <span class="chip-dot" aria-hidden="true"></span>
+          <span id="dayLabel">11月13日</span>
+        </button>
+        <button class="chip time-chip" id="timeChip" type="button" title="查看现实时间与季节">
+          <span class="chip-icon" id="timeIcon" aria-hidden="true">◒</span>
+          <span id="timeLabel">18:20</span>
+        </button>
+        <button class="icon-btn" id="soundBtn" type="button" aria-label="开启背景音乐" title="背景音乐" aria-pressed="false">
+          <span aria-hidden="true">♪</span>
+        </button>
+        <button class="icon-btn" id="settingsBtn" type="button" aria-label="小屋设置" title="小屋设置">
+          <span aria-hidden="true">⚙</span>
+        </button>
+      </div>
+    </header>
+
+    <section class="stage-shell" aria-label="像素小屋">
+      <div class="stage" id="stage">
+        <canvas id="game" width="480" height="270" tabindex="0" aria-label="像素风小屋。使用方向键或 WASD 移动，E 键互动，Tab 切换角色。"></canvas>
+
+        <div class="bubble-layer" id="bubbleLayer" aria-live="polite" aria-atomic="true"></div>
+        <div class="hover-tip" id="hoverTip" hidden></div>
+        <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+        <button class="interact-hint" id="interactHint" type="button" hidden>
+          <kbd>E</kbd>
+          <span id="interactText">互动</span>
+          <span class="hint-arrow" aria-hidden="true">›</span>
+        </button>
+
+        <div class="corner-tip" aria-hidden="true">
+          <span><b>WASD</b> / 方向键移动</span>
+          <span><b>E</b> 互动</span>
+          <span><b>Tab</b> 换人</span>
+        </div>
+
+        <div class="touch-controls">
+          <div class="dpad" aria-label="移动方向">
+            <button class="dpad-btn dpad-up" type="button" data-dir="up" aria-label="向上走">▲</button>
+            <button class="dpad-btn dpad-left" type="button" data-dir="left" aria-label="向左走">◀</button>
+            <button class="dpad-btn dpad-down" type="button" data-dir="down" aria-label="向下走">▼</button>
+            <button class="dpad-btn dpad-right" type="button" data-dir="right" aria-label="向右走">▶</button>
+            <span class="dpad-center" aria-hidden="true"></span>
+          </div>
+          <button class="action-btn" id="actionBtn" type="button" aria-label="与附近的东西互动">
+            <span aria-hidden="true">♥</span>
+            <small>互动</small>
+          </button>
+        </div>
+
+        <div class="night-veil" id="nightVeil" aria-hidden="true">
+          <div class="night-card">
+            <div class="night-moon" aria-hidden="true">☾</div>
+            <p id="nightTitle">晚安，好梦</p>
+            <span id="nightSub">小屋会替你留一盏灯</span>
+          </div>
+        </div>
+        <div class="season-flash" id="seasonFlash" aria-hidden="true"></div>
+      </div>
+
+      <div class="under-stage">
+        <p class="status-line" id="statusLine">走进屋里吧。桌上有给你的东西。</p>
+        <div class="quick-actions" role="group" aria-label="快捷操作">
+          <button class="quick-btn" type="button" data-action="switch"><span aria-hidden="true">⇄</span>切换角色</button>
+          <button class="quick-btn" type="button" data-action="letter"><span aria-hidden="true">✉</span>看信</button>
+          <button class="quick-btn" type="button" data-action="gift"><span aria-hidden="true">🎁</span>生日礼物</button>
+          <button class="quick-btn" type="button" data-action="festivals"><span aria-hidden="true">🏮</span>节日</button>
+          <button class="quick-btn" type="button" data-action="calendar"><span aria-hidden="true">☾</span>此刻四季</button>
+        </div>
+      </div>
+    </section>
+
+    <footer class="page-footer">
+      <p><span class="footer-heart" aria-hidden="true">♥</span><span id="footerQuote">四季与现实同步，小屋的灯一直亮着。</span></p>
+      <div class="footer-links">
+        <button class="text-btn" id="lockBtn" type="button">锁上小屋</button>
+        <button class="text-btn" id="aboutBtn" type="button">关于这间小屋</button>
+        <button class="text-btn" id="shareBtn" type="button">分享小屋</button>
+      </div>
+    </footer>
+  </main>
+
+  <div class="overlay" id="overlay" hidden>
+    <div class="modal" id="modal" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+      <button class="modal-close" id="modalClose" type="button" aria-label="关闭">×</button>
+      <div id="modalContent"></div>
+    </div>
+  </div>
+
+  <noscript>
+    <div class="noscript">这间小屋需要 JavaScript 才能亮起来。请在浏览器中启用 JavaScript。</div>
+  </noscript>
+
+  <script src="js/data.js" defer></script>
+  <script src="js/scene.js" defer></script>
+  <script src="js/door.js" defer></script>
+  <script src="js/game.js" defer></script>
+</body>
+</html>
