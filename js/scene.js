@@ -8,15 +8,15 @@
 (function () {
   "use strict";
 
-  const W = 480;
-  const H = 270;
+  const W = 640;
+  const H = 360;
   const D = window.CABIN_DATA;
 
   const ROOM = {
     left: 26,
-    right: 454,
+    right: W - 26,
     back: 112,
-    front: 252,
+    front: H - 18,
     floor: 110
   };
 
@@ -164,10 +164,12 @@
 
     drawBase(ctx, p, st, t);
     drawRug(ctx, p, st, t);
+    drawExtensionRugs(ctx, p, st, t);
     drawWindowLight(ctx, p, st, t);
     drawWindow(ctx, p, st, t);
     drawStringLights(ctx, p, st, t);
     drawWallDecor(ctx, p, st, t);
+    drawExtensionWallDecor(ctx, p, st, t);
     drawFestivalDecor(ctx, p, st, t);
 
     const items = [];
@@ -175,6 +177,7 @@
     items.push({ y: 199, fn: () => drawBed(ctx, p, st, t) });
     items.push({ y: 206, fn: () => drawChair(ctx, p, "left", st, t) });
     items.push({ y: 208, fn: () => drawChair(ctx, p, "right", st, t) });
+    items.push({ y: 114, fn: () => drawBookshelf(ctx, p, st, t) });
 
     if (st.sit) {
       const who = st.sit.who;
@@ -189,6 +192,9 @@
 
     items.push({ y: 218, fn: () => drawTable(ctx, p, st, t) });
     items.push({ y: 251, fn: () => drawPlant(ctx, p, st, t) });
+    items.push({ y: 238, fn: () => drawFloorLamp(ctx, p, st, t) });
+    items.push({ y: 250, fn: () => drawSofa(ctx, p, st, t) });
+    items.push({ y: 339, fn: () => drawTeaNook(ctx, p, st, t) });
 
     Object.keys(st.characters).forEach((key) => {
       const ch = st.characters[key];
@@ -210,7 +216,7 @@
     drawHoverAndMarker(ctx, st, t);
 
     // A tiny inner frame shadow keeps the illustration feeling like a diorama.
-    const vg = ctx.createRadialGradient(W / 2, H / 2, 80, W / 2, H / 2, 300);
+    const vg = ctx.createRadialGradient(W / 2, H / 2, 90, W / 2, H / 2, 420);
     vg.addColorStop(0, "rgba(18, 10, 8, 0)");
     vg.addColorStop(1, "rgba(18, 10, 8, 0.18)");
     ctx.fillStyle = vg;
@@ -264,8 +270,8 @@
     }
 
     // floor boards
-    C.rect(ctx, 0, 110, W, 160, p.floor);
-    const floorRows = 12;
+    C.rect(ctx, 0, 110, W, H - 110, p.floor);
+    const floorRows = Math.ceil((H - 110) / 14);
     for (let i = 0; i < floorRows; i++) {
       const y = 110 + i * 14;
       C.rect(ctx, 0, y, W, 13, i % 2 ? p.floorAlt : p.floor);
@@ -287,13 +293,13 @@
     leftShade.addColorStop(0, "rgba(53, 31, 22, 0.34)");
     leftShade.addColorStop(1, "rgba(53, 31, 22, 0)");
     ctx.fillStyle = leftShade;
-    ctx.fillRect(0, 110, 28, 160);
+    ctx.fillRect(0, 110, 28, H - 110);
 
     const rightShade = ctx.createLinearGradient(W, 0, W - 28, 0);
     rightShade.addColorStop(0, "rgba(53, 31, 22, 0.32)");
     rightShade.addColorStop(1, "rgba(53, 31, 22, 0)");
     ctx.fillStyle = rightShade;
-    ctx.fillRect(W - 28, 110, 28, 160);
+    ctx.fillRect(W - 28, 110, 28, H - 110);
 
     // back wall shadow
     C.rect(ctx, 0, 108, W, 3, "rgba(55, 31, 21, 0.18)");
@@ -357,7 +363,7 @@
 
     ctx.save();
     ctx.beginPath();
-    ctx.rect(0, 110, W, 160);
+    ctx.rect(0, 110, W, H - 110);
     ctx.clip();
     const g = ctx.createLinearGradient(180, 110, 320, 270);
     g.addColorStop(0, color);
@@ -752,7 +758,8 @@
     STRING_BULBS.length = 0;
     const segments = [
       { x0: 22, x1: 152, seed: 1 },
-      { x0: 328, x1: 458, seed: 2 }
+      { x0: 328, x1: 458, seed: 2 },
+      { x0: 468, x1: 632, seed: 3 }
     ];
     for (let s = 0; s < segments.length; s++) {
       const seg = segments[s];
@@ -2103,6 +2110,234 @@
   }
 
   /* ------------------------------------------------------------------ *
+   * expanded cabin: reading corner + tea nook
+   * ------------------------------------------------------------------ */
+
+  function drawExtensionRugs(ctx, p, st, t) {
+    // right-side reading rug
+    const rx = 466;
+    const ry = 168;
+    const rw = 168;
+    const rh = 180;
+    C.ellipse(ctx, rx + rw / 2 + 2, ry + rh - 6, rw / 2 - 6, 13, "rgba(48, 28, 20, 0.16)");
+    for (let i = 0; i < 17; i++) {
+      const fx = rx + 14 + i * 9;
+      C.rect(ctx, fx, ry - 3, 2, 5, alpha(p.rugBorder, 0.55));
+      C.rect(ctx, fx, ry + rh - 1, 2, 5, alpha(p.rugBorder, 0.45));
+    }
+    C.panel(ctx, rx + 4, ry + 1, rw - 8, rh - 2, p.rugBorder, 10);
+    C.panel(ctx, rx + 10, ry + 7, rw - 20, rh - 14, p.rugAlt, 8);
+    C.panel(ctx, rx + 19, ry + 16, rw - 38, rh - 32, p.rug, 7);
+    C.rect(ctx, rx + 27, ry + 24, rw - 54, 2, alpha(p.rugDetail, 0.7));
+    C.rect(ctx, rx + 27, ry + rh - 28, rw - 54, 2, alpha(p.rugDetail, 0.7));
+    for (let i = 0; i < 5; i++) {
+      const dx = rx + 48 + i * 18;
+      const dy = ry + 38;
+      C.rect(ctx, dx - 2, dy, 4, 1, alpha(p.rugDetail, 0.5));
+      C.rect(ctx, dx - 1, dy - 1, 2, 3, alpha(p.rugDetail, 0.5));
+    }
+    drawHeart(ctx, rx + rw / 2 - 6, ry + rh - 50, alpha(p.rugDetail, 0.45), 2);
+
+    // bottom-centre runner
+    const mx = 210;
+    const my = 272;
+    const mw = 196;
+    const mh = 70;
+    C.ellipse(ctx, mx + mw / 2, my + mh - 4, mw / 2 - 8, 9, "rgba(48, 28, 20, 0.12)");
+    C.panel(ctx, mx, my, mw, mh, p.rugBorder, 7);
+    C.panel(ctx, mx + 6, my + 6, mw - 12, mh - 12, p.rugAlt, 6);
+    C.panel(ctx, mx + 14, my + 13, mw - 28, mh - 26, p.rug, 5);
+    for (let i = 0; i < 7; i++) {
+      const dx = mx + 29 + i * 23;
+      const dy = my + 28;
+      C.rect(ctx, dx - 2, dy, 4, 1, alpha(p.rugDetail, 0.5));
+      C.rect(ctx, dx - 1, dy - 1, 2, 3, alpha(p.rugDetail, 0.5));
+    }
+    drawHeart(ctx, mx + mw / 2 - 5, my + 36, alpha(p.rugDetail, 0.5), 2);
+
+    // tea nook mat (bottom-left)
+    const tx = 44;
+    const ty = 274;
+    const tw = 154;
+    const th = 74;
+    C.ellipse(ctx, tx + tw / 2, ty + th - 4, tw / 2 - 6, 9, "rgba(48, 28, 20, 0.12)");
+    C.panel(ctx, tx, ty, tw, th, alpha(p.rugBorder, 0.85), 7);
+    C.panel(ctx, tx + 5, ty + 5, tw - 10, th - 10, p.rugAlt, 6);
+    C.panel(ctx, tx + 12, ty + 12, tw - 24, th - 24, alpha(p.rug, 0.78), 5);
+    for (let i = 0; i < 5; i++) {
+      C.rect(ctx, tx + 27 + i * 24, ty + 16, 5, 1, alpha(p.rugDetail, 0.5));
+      C.rect(ctx, tx + 27 + i * 24, ty + th - 17, 5, 1, alpha(p.rugDetail, 0.5));
+    }
+    drawHeart(ctx, tx + tw / 2 - 4, ty + th - 30, alpha(p.rugDetail, 0.5), 2);
+  }
+
+  function drawExtensionWallDecor(ctx, p, st, t) {
+    // round wall mirror between fireplace and bookshelf
+    const cx = 490;
+    const cy = 60;
+    C.circle(ctx, cx, cy + 2, 18, "rgba(45, 26, 19, 0.18)");
+    C.circle(ctx, cx, cy, 17, p.trimDark);
+    C.circle(ctx, cx, cy, 14, p.trim);
+    C.circle(ctx, cx, cy, 11, "#c9dde0");
+    C.circle(ctx, cx - 2, cy - 2, 7, "#e5eff2");
+    C.rect(ctx, cx - 8, cy - 8, 2, 2, "#f7fbfb");
+    C.rect(ctx, cx - 6, cy - 10, 2, 1, "#f7fbfb");
+    C.rect(ctx, cx + 3, cy + 4, 4, 1, "rgba(104, 135, 143, 0.35)");
+    C.rect(ctx, cx - 12, cy - 1, 4, 2, p.trimDark);
+  }
+
+  function drawBookshelf(ctx, p, st, t) {
+    const x = 516;
+    const y = 42;
+    const w = 92;
+    const h = 68;
+    C.rect(ctx, x - 2, y + 4, w + 4, h + 4, "rgba(45, 26, 19, 0.2)");
+    C.rect(ctx, x, y, w, h, "#4a3025");
+    C.rect(ctx, x + 3, y + 3, w - 6, h - 6, p.bedFrame);
+    const colors = [p.accent, p.accentSoft, p.hillNear, p.hillFar, p.rugBorder, "#b98b6d", "#7d9aaf"];
+    for (let row = 0; row < 3; row++) {
+      const iy = y + 6 + row * 19;
+      C.rect(ctx, x + 5, iy, w - 10, 16, "#5e4637");
+      let bx = x + 8;
+      let n = 0;
+      while (bx < x + w - 12) {
+        const bw = 3 + (n % 3 === 0 ? 1 : 0);
+        const bh = 9 + ((row * 3 + n * 5) % 5);
+        C.rect(ctx, bx, iy + 15 - bh, bw, bh, colors[(row * 3 + n * 2) % colors.length]);
+        C.rect(ctx, bx, iy + 15 - bh, bw, 1, alpha("#fff1d5", 0.25));
+        bx += bw + 1;
+        n++;
+        if (n % 7 === 0) bx += 2;
+      }
+      C.rect(ctx, x + 5, iy + 16, w - 10, 2, p.trimDark);
+      C.rect(ctx, x + 5, iy + 16, w - 10, 1, alpha("#ffeac8", 0.22));
+    }
+    // things on top
+    C.rect(ctx, x + 42, y - 5, 8, 8, p.trimDark);
+    C.rect(ctx, x + 43, y - 4, 6, 6, "#a9664d");
+    C.circle(ctx, x + 44, y - 7, 3, p.hillNear);
+    C.circle(ctx, x + 48, y - 8, 3, p.hillFar);
+    C.rect(ctx, x + 16, y - 4, 9, 4, p.accentSoft);
+    C.rect(ctx, x + 17, y - 3, 7, 2, p.accent);
+    C.rect(ctx, x + 26, y - 4, 4, 4, p.accentSoft);
+    C.rect(ctx, x + 68, y - 7, 10, 7, "#6e8a60");
+    C.rect(ctx, x + 70, y - 4, 6, 4, "#9bb589");
+  }
+
+  function drawSofa(ctx, p, st, t) {
+    const x = 500;
+    const y = 190;
+    const w = 104;
+    const h = 60;
+    C.ellipse(ctx, x + w / 2, y + h + 2, w / 2 - 2, 9, "rgba(44, 25, 18, 0.2)");
+
+    // legs
+    C.rect(ctx, x + 11, y + 54, 5, 7, p.trimDark);
+    C.rect(ctx, x + w - 16, y + 54, 5, 7, p.trimDark);
+
+    // back rest
+    C.panel(ctx, x + 3, y + 1, w - 6, 32, "#60796e", 5);
+    C.panel(ctx, x + 7, y + 5, w - 14, 24, "#849d90", 4);
+    C.rect(ctx, x + 11, y + 7, w - 22, 2, "rgba(238, 247, 231, 0.22)");
+
+    // arms
+    C.panel(ctx, x, y + 16, 12, 39, "#5b7267", 3);
+    C.panel(ctx, x + w - 12, y + 16, 12, 39, "#5b7267", 3);
+    C.rect(ctx, x + 3, y + 20, 3, 27, "rgba(233, 245, 231, 0.15)");
+    C.rect(ctx, x + w - 8, y + 20, 3, 27, "rgba(233, 245, 231, 0.12)");
+
+    // seat base
+    C.rect(ctx, x + 10, y + 35, w - 20, 22, "#4f665c");
+    C.panel(ctx, x + 13, y + 32, 38, 22, "#a1b9aa", 4);
+    C.panel(ctx, x + 53, y + 32, 38, 22, "#9bb3a4", 4);
+    C.rect(ctx, x + 17, y + 34, 30, 1, "rgba(255, 250, 232, 0.25)");
+    C.rect(ctx, x + 57, y + 34, 30, 1, "rgba(255, 250, 232, 0.25)");
+    C.rect(ctx, x + 12, y + 49, w - 24, 5, "#5c7569");
+    C.rect(ctx, x + 14, y + 50, w - 28, 1, "rgba(238, 247, 231, 0.18)");
+
+    // throw pillows
+    C.panel(ctx, x + 17, y + 21, 17, 16, p.accentSoft, 3);
+    drawHeart(ctx, x + 23, y + 26, p.accent, 2);
+    C.panel(ctx, x + 69, y + 22, 18, 15, p.quiltAlt, 3);
+    C.rect(ctx, x + 72, y + 26, 12, 1, alpha(p.quiltLine, 0.5));
+    C.rect(ctx, x + 72, y + 30, 12, 1, alpha(p.quiltLine, 0.5));
+
+    // folded throw on the right arm
+    C.rect(ctx, x + w - 17, y + 18, 11, 20, p.accent);
+    C.rect(ctx, x + w - 17, y + 20, 11, 2, p.accentSoft);
+    C.rect(ctx, x + w - 17, y + 26, 11, 2, p.accentSoft);
+    C.rect(ctx, x + w - 17, y + 33, 11, 2, p.accentSoft);
+  }
+
+  function drawFloorLamp(ctx, p, st, t) {
+    const x = 620;
+    const baseY = 238;
+    C.ellipse(ctx, x, baseY + 2, 14, 4, "rgba(44, 25, 18, 0.2)");
+    C.rect(ctx, x - 9, baseY - 2, 18, 3, p.trimDark);
+    C.rect(ctx, x - 6, baseY - 4, 12, 2, p.trim);
+    C.rect(ctx, x - 1, 192, 2, 46, "#7a5947");
+    C.rect(ctx, x, 192, 1, 44, "rgba(255, 229, 193, 0.18)");
+    C.poly(ctx, [[x - 15, 176], [x + 15, 176], [x + 10, 193], [x - 10, 193]], p.accentSoft);
+    C.rect(ctx, x - 14, 176, 28, 2, p.trimDark);
+    C.rect(ctx, x - 10, 193, 20, 2, p.trimDark);
+    C.rect(ctx, x - 3, 194, 6, 2, p.lamp);
+    C.circle(ctx, x, 194, 2, p.lamp);
+    const flicker = 0.08 + 0.04 * Math.sin(t * 2.1);
+    C.rect(ctx, x - 6, 178, 12, 12, `rgba(255, 235, 175, ${flicker})`);
+  }
+
+  function drawTeaNook(ctx, p, st, t) {
+    const tx = 88;
+    const ty = 304;
+    const tw = 56;
+    const th = 12;
+
+    C.ellipse(ctx, 116, 338, 46, 8, "rgba(43, 25, 18, 0.16)");
+
+    // floor cushions
+    C.panel(ctx, 52, 320, 30, 17, p.accentSoft, 4);
+    C.rect(ctx, 57, 323, 20, 1, alpha(p.accent, 0.55));
+    C.rect(ctx, 66, 328, 3, 3, p.accent);
+    C.panel(ctx, 150, 322, 30, 17, p.quiltAlt, 4);
+    C.rect(ctx, 155, 325, 20, 1, alpha(p.quiltLine, 0.55));
+    C.rect(ctx, 164, 330, 3, 3, p.accent);
+
+    // low table
+    C.rect(ctx, tx + 5, ty + 9, 4, 19, p.trimDark);
+    C.rect(ctx, tx + tw - 9, ty + 9, 4, 19, p.trimDark);
+    C.rect(ctx, tx, ty, tw, th, "#5b3c2c");
+    C.rect(ctx, tx + 1, ty + 1, tw - 2, th - 2, p.trim);
+    C.rect(ctx, tx + 3, ty + 1, tw - 6, 2, alpha("#ffe9c4", 0.25));
+    C.rect(ctx, tx + 8, ty + 3, tw - 16, 6, "#f4e7d0");
+    C.rect(ctx, tx + 10, ty + 3, 2, 6, p.accentSoft);
+    C.rect(ctx, tx + tw - 12, ty + 3, 2, 6, p.accentSoft);
+    C.rect(ctx, tx + 6, ty + th - 2, 3, 5, p.trimDark);
+    C.rect(ctx, tx + tw - 9, ty + th - 2, 3, 5, p.trimDark);
+
+    // teapot
+    C.ellipse(ctx, tx + 19, ty - 1, 9, 6, "#b47a61");
+    C.ellipse(ctx, tx + 19, ty - 3, 7, 4, "#d39472");
+    C.rect(ctx, tx + 10, ty - 4, 4, 2, "#d39472");
+    C.rect(ctx, tx + 8, ty - 4, 2, 3, "#b47a61");
+    C.rect(ctx, tx + 27, ty - 4, 4, 4, "#9f6a54");
+    C.rect(ctx, tx + 17, ty - 10, 4, 2, "#8f5d49");
+    C.rect(ctx, tx + 18, ty - 11, 2, 2, p.accent);
+    C.rect(ctx, tx + 14, ty - 7, 10, 1, alpha("#ffe9c9", 0.45));
+    // two cups
+    for (let i = 0; i < 2; i++) {
+      const cx = tx + 37 + i * 8;
+      C.rect(ctx, cx, ty - 4, 5, 4, "#f4e8d3");
+      C.rect(ctx, cx + 1, ty - 3, 3, 2, p.accentSoft);
+      C.rect(ctx, cx + 5, ty - 2, 2, 2, "#f4e8d3");
+    }
+    // snacks plate
+    C.rect(ctx, tx + 8, ty - 2, 9, 2, "#ead5b3");
+    C.circle(ctx, tx + 10, ty - 3, 2, "#c98f58");
+    C.circle(ctx, tx + 14, ty - 3, 2, "#e1b074");
+    drawFoodSteam(ctx, tx + 20, ty - 12, t);
+  }
+
+  /* ------------------------------------------------------------------ *
    * characters
    * ------------------------------------------------------------------ */
 
@@ -2306,6 +2541,8 @@
       glow(ctx, 129, 38, 175, `rgba(255, 208, 132, ${0.33 * lamp})`);
       glow(ctx, 418, 144, 155, `rgba(255, 144, 70, ${0.34 * lamp})`);
       glow(ctx, 220, 210, 190, `rgba(255, 174, 99, ${0.1 * lamp})`);
+      glow(ctx, 620, 188, 112, `rgba(255, 199, 128, ${0.28 * lamp})`);
+      glow(ctx, 550, 280, 120, `rgba(255, 186, 114, ${0.12 * lamp})`);
       for (let i = 0; i < STRING_BULBS.length; i++) {
         const b = STRING_BULBS[i];
         const pulse = 0.7 + Math.abs(Math.sin(t * 1.3 + b.phase)) * 0.3;
@@ -2357,7 +2594,7 @@
     ctx.restore();
 
     // gentle vignette
-    const v = ctx.createRadialGradient(W / 2, H * 0.52, 100, W / 2, H * 0.52, 310);
+    const v = ctx.createRadialGradient(W / 2, H * 0.52, 110, W / 2, H * 0.52, 430);
     v.addColorStop(0, "rgba(23, 13, 9, 0)");
     v.addColorStop(0.78, "rgba(23, 13, 9, 0.02)");
     v.addColorStop(1, "rgba(23, 13, 9, 0.24)");

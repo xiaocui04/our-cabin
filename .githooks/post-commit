@@ -1,0 +1,16 @@
+#!/bin/sh
+# Auto-push every commit to the GitHub repository.
+# A one-time GitHub sign-in is needed before the first push; afterwards Git Credential Manager caches it.
+LOG=".git/auto-push.log"
+{
+  echo "===== $(date '+%Y-%m-%d %H:%M:%S') auto push $(git rev-parse --short HEAD) ====="
+  if GIT_TERMINAL_PROMPT=0 GCM_INTERACTIVE=Never git -c http.version=HTTP/1.1 push origin HEAD:main; then
+    echo "AUTO_PUSH_OK"
+  else
+    echo "AUTO_PUSH_FAILED: run 'git push -u origin main' once to sign in to GitHub."
+  fi
+} >> "$LOG" 2>&1
+
+if ! tail -n 1 "$LOG" | grep -q "AUTO_PUSH_OK"; then
+  echo "Auto-push did not complete. See .git/auto-push.log and run: git push -u origin main" >&2
+fi

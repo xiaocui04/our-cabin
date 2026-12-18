@@ -51,6 +51,8 @@
   const settingsBtn = document.getElementById("settingsBtn");
   const aboutBtn = document.getElementById("aboutBtn");
   const shareBtn = document.getElementById("shareBtn");
+  const versionBadge = document.getElementById("versionBadge");
+  const changelogBtn = document.getElementById("changelogBtn");
   const actionBtn = document.getElementById("actionBtn");
 
   const previewFromUrl = D.getPreviewDateFromUrl();
@@ -155,7 +157,11 @@
     { x: 208, y: 198, w: 30, h: 28 },  // left chair
     { x: 326, y: 200, w: 30, h: 28 },  // right chair
     { x: 354, y: 176, w: 28, h: 24 },  // firewood
-    { x: 26, y: 218, w: 34, h: 34 }    // plant
+    { x: 26, y: 218, w: 34, h: 34 },   // plant
+    { x: 496, y: 194, w: 112, h: 58 }, // reading-corner sofa
+    { x: 88, y: 304, w: 56, h: 34 },   // tea nook table
+    { x: 52, y: 320, w: 30, h: 17 },   // left floor cushion
+    { x: 150, y: 322, w: 30, h: 17 }   // right floor cushion
   ];
 
   const WAKE_LINES = {
@@ -534,7 +540,7 @@
 
   function isWalkable(x, y, radius) {
     const r = radius == null ? 5 : radius;
-    if (x < 30 + r || x > 450 - r || y < 118 + r || y > 252 - r) return false;
+    if (x < 30 + r || x > W - 30 - r || y < 118 + r || y > H - 18 - r) return false;
     for (let i = 0; i < SOLIDS.length; i++) {
       const s = SOLIDS[i];
       if (x + r > s.x && x - r < s.x + s.w && y + r > s.y && y - r < s.y + s.h) {
@@ -1915,8 +1921,40 @@
     }
   }
 
+  function openChangelog() {
+    if (state.modalOpen) return;
+    const log = window.CABIN_CHANGELOG || { current: "1.1", releases: [] };
+    const current = log.current || "1.1";
+    const cards = (log.releases || []).map(function (release) {
+      const isCurrent = release.version === current;
+      const changes = (release.changes || []).map(function (change) {
+        return "<li>" + esc(change) + "</li>";
+      }).join("");
+      return '<section class="release-card' + (isCurrent ? " is-current" : "") + '">' +
+        '<div class="release-head">' +
+        '<span class="version-chip">v' + esc(release.version) + "</span>" +
+        '<div class="release-title"><h3>' + esc(release.title || "") + "</h3><p>" + esc(release.date || "") + "</p></div>" +
+        (isCurrent ? '<span class="current-tag">当前版本</span>' : "") +
+        "</div>" +
+        (release.summary ? '<p class="release-summary">' + esc(release.summary) + "</p>" : "") +
+        '<ul class="release-changes">' + changes + "</ul>" +
+        "</section>";
+    }).join("");
+
+    const html = [
+      '<p class="modal-kicker">CHANGELOG · 小屋成长记录</p>',
+      '<h2 id="modalTitle">更新日志</h2>',
+      '<p class="modal-sub">当前版本 <strong>v' + esc(current) + "</strong>。每次改动都会记在这里，GitHub 仓库里的 CHANGELOG.md 也会同步展示。</p>",
+      '<div class="release-list">' + cards + "</div>",
+      '<p class="real-note">从 v1.1 起：每次更新都必须写更新日志、更新版本号，再把文件同步到 GitHub。</p>',
+      '<div class="modal-actions"><button class="pixel-btn" type="button" data-close data-autofocus>知道啦</button></div>'
+    ].join("");
+    openModal("changelog", html);
+  }
+
   function openAbout() {
     if (state.modalOpen) return;
+    const version = (window.CABIN_CHANGELOG && window.CABIN_CHANGELOG.current) || "1.1";
     const html = [
       '<p class="modal-kicker">ABOUT THIS CABIN · 关于这里</p>',
       '<h2 id="modalTitle">一间只属于你们的小屋</h2>',
@@ -1926,7 +1964,7 @@
       "<p>季节和昼夜读取设备上的现实时间：春天、夏天、秋天、冬天，清晨、午后、黄昏、深夜。不需要调时钟，她来的那一刻，就是小屋的时刻。</p>",
       "<p>可以走走、坐下、躺一会儿，也可以点一点「我」，听一句随机的喜欢。按 <kbd>Tab</kbd> 还能换人，让他也走两步。</p>",
       "<p>名字、信件、礼物和读过的记忆只保存在这台设备的浏览器里，不会上传到任何地方。把地址收藏起来，它就一直在。</p>",
-      '<div class="about-meta"><span class="meta-tag">WASD / 方向键 · 移动</span><span class="meta-tag">E · 互动</span><span class="meta-tag">Tab · 换人</span><span class="meta-tag">现实时间 · 同步</span></div>',
+      '<div class="about-meta"><span class="meta-tag">WASD / 方向键 · 移动</span><span class="meta-tag">E · 互动</span><span class="meta-tag">Tab · 换人</span><span class="meta-tag">现实时间 · 同步</span><span class="meta-tag">当前版本 v' + esc(version) + "</span></div>",
       "</div>",
       '<div class="modal-actions"><button class="pixel-btn" type="button" data-close data-autofocus>回到小屋</button></div>'
     ].join("");
@@ -2093,6 +2131,7 @@
   settingsBtn.addEventListener("click", openSettings);
   soundBtn.addEventListener("click", toggleSound);
   aboutBtn.addEventListener("click", openAbout);
+  if (changelogBtn) changelogBtn.addEventListener("click", openChangelog);
   shareBtn.addEventListener("click", shareCabin);
 
   document.querySelectorAll(".quick-btn").forEach(function (button) {
@@ -2146,6 +2185,7 @@
     updateSoundUi();
     updateStatus();
     refreshNear();
+    if (versionBadge && window.CABIN_CHANGELOG) versionBadge.textContent = "v" + window.CABIN_CHANGELOG.current;
     if (!isDoorLocked()) initialGreeting();
   }
 
@@ -2203,6 +2243,7 @@
       interactNearest: interactNearest,
       openCalendar: openCalendar,
       openFestivals: openFestivals,
+      openChangelog: openChangelog,
       openLetter: openLetter,
       openGift: openGift,
       openSleepPrompt: openSleepPrompt,

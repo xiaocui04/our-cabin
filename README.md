@@ -1,5 +1,7 @@
 # 我们的小屋 · 四季都和你一起
 
+**当前版本：v1.1** · [查看更新日志](CHANGELOG.md)
+
 一间可以真的住进去的像素小屋。没有框架、没有外部图片、没有后端，整个网站由 `index.html` + Canvas 手绘场景 + 原生 JavaScript 组成，直接打开就能运行。
 
 ## 现在就能看
@@ -19,9 +21,25 @@ Windows 也可以直接双击 `本地预览.bat`，它会启动本地服务器�
 
 也可以直接双击 `index.html`，但用本地服务器体验最完整（离线缓存与分享链接需要 http/https）。
 
+## GitHub 仓库与自动推送
+
+- 仓库：[xiaocui04/our-cabin](https://github.com/xiaocui04/our-cabin)
+- 自定义域名：`https://cat.rrat.fun/`（托管在 GitHub Pages，`main` 分支根目录）
+- 本地已配置远程 `origin` 和 `main` 分支；每次 `git commit` 后，`.githooks/post-commit` 会自动执行 `git push`。
+- 第一次推送需要在这台电脑上登录一次 GitHub 并完成授权；Git Credential Manager 缓存凭据后，之后的提交会自动推送。
+- 日常更新：先按下面的版本规则写好日志，再运行：
+
+```powershell
+.\publish.ps1 -Message "v1.2: 本次更新说明"
+```
+
+- 如果自动推送失败，运行一次 `git push -u origin main` 完成登录授权即可；日志在 `.git/auto-push.log`。
+- GitHub 仓库页会自动渲染 `CHANGELOG.md`；GitHub Pages 上的网页页脚也会展示同一个「更新日志」入口。
+
 ## 已实现的内容
 
 - **像素风室内小屋**：木地板、壁炉、床、圆桌、椅子、地毯、窗台、挂画、钟表、串灯和吊灯，全部由 Canvas 逐像素绘制。
+- **v1.1 扩大的小屋**：右侧新增阅读角（三层书架、双人沙发、落地灯、阅读地毯），左下新增茶歇角（矮木桌、茶壶、热茶、两只坐垫），中间新增长地毯。画布从 480×270 扩到 640×360，可走动面积增加约 78%。
 - **现实同步的四季与昼夜**：直接读取设备本地时间。
   - 季节按真实月份：3–5 月春、6–8 月夏、9–11 月秋、12–2 月冬。
   - 窗外的天色、阳光、月光、壁炉和灯，根据当地时刻变化。
@@ -203,26 +221,27 @@ https://你的用户名.github.io/our-cabin/
 
 以后只要更新文件并 push，页面就会自动更新。
 
-### 用 `rrat.fun` 上线（阿里云域名 + GitHub Pages）
+### 用 `cat.rrat.fun` 上线（阿里云域名 + GitHub Pages）
 
-`rrat.fun` 在阿里云注册、已实名，解析服务器是 hichina。因为它指向 GitHub Pages（海外托管），通常**不需要 ICP 备案**；不要把它解析到大陆 VPS 的 80/443。
+`rrat.fun` 在阿里云注册、已实名，解析服务器是 hichina。这里使用子域名 **`cat.rrat.fun`**；它指向 GitHub Pages（海外托管），通常**不需要 ICP 备案**；不要把它解析到大陆 VPS 的 80/443。
 
 先按上面的方案 A 部署，得到可访问的 `https://你的用户名.github.io/our-cabin/`。然后：
 
-1. 在阿里云 **云解析 DNS → rrat.fun → 解析设置**，先删掉冲突的 `@` 记录（尤其是 URL 转发、停放页或旧 A/CNAME）。
-2. 添加以下记录（TTL 600 即可）：
+1. 在阿里云 **云解析 DNS → rrat.fun → 解析设置**，如果已经有 `cat` 记录，先删掉冲突的旧记录。
+2. 添加下面这一条记录（TTL 600 即可）：
 
 | 主机记录 | 记录类型 | 记录值 |
 | --- | --- | --- |
-| `@` | A | `185.199.108.153` |
-| `@` | A | `185.199.109.153` |
-| `@` | A | `185.199.110.153` |
-| `@` | A | `185.199.111.153` |
-| `www` | CNAME | `你的GitHub用户名.github.io` |
+| `cat` | CNAME | `你的GitHub用户名.github.io` |
 
-3. 回到 GitHub 仓库 `Settings → Pages`，在 **Custom domain** 填 `rrat.fun`，保存。
+> 子域名用 CNAME 就够了，不需要再配置 `@` 的 A 记录或 `www` 的 CNAME。  
+> 如果你之前已经为 `rrat.fun` 配过 `@` 的 A 记录、`www` 的 CNAME，并且现在只想用 `cat.rrat.fun`，把那些旧记录删掉即可；`rrat.fun` 根域名本身也可以留着做跳转，但不是 GitHub Pages 自动提供的功能。
+
+3. 回到 GitHub 仓库 `Settings → Pages`，在 **Custom domain** 填 `cat.rrat.fun`，保存。
+   - 如果之前绑定过 `rrat.fun`，这里直接改成 `cat.rrat.fun`。
+   - 如果仓库根目录已经有内容为 `rrat.fun` 的 `CNAME` 文件，把内容改成 `cat.rrat.fun`，或者删除后让 GitHub 重新生成。
 4. 等 GitHub 完成 DNS 检查（通常几分钟到几小时，最长 24 小时），勾选 **Enforce HTTPS**。
-5. 打开 `https://rrat.fun/` 和 `https://www.rrat.fun/` 检查。
+5. 打开 `https://cat.rrat.fun/` 检查。
 
 不要急着在仓库里手动新建 `CNAME` 文件：在 Pages 设置里填好自定义域名后，GitHub 会自动写入。这样你可以先确认 `github.io` 地址能用，再切到自己的域名。
 
@@ -257,10 +276,15 @@ our-cabin/
 ├── index.html              页面骨架
 ├── styles.css              像素风 UI、弹窗、移动端适配
 ├── js/
-│   ├── data.js             四季配色、文案、现实时间、生日/暗号/传统节日日期
+│   ├── data.js             四季配色、文案、现实时间、生日/暗号/节日日期
+│   ├── changelog.js        网页内更新日志数据
 │   ├── scene.js            Canvas 场景、角色、光影、粒子
 │   ├── door.js             小屋暗号门
 │   └── game.js             交互、寻路、弹窗、音乐、存档
+├── CHANGELOG.md             GitHub 与网页同步展示的更新日志
+├── CNAME                    GitHub Pages 自定义域名 cat.rrat.fun
+├── .githooks/post-commit    每次 commit 自动 push 的 Git 钩子
+├── publish.ps1              提交并触发自动推送的更新脚本
 ├── favicon.svg
 ├── og-cover.png             分享封面
 ├── robots.txt               不主动让搜索引擎收录
@@ -269,6 +293,18 @@ our-cabin/
 ├── 本地预览.bat             Windows 一键预览
 └── README.md
 ```
+
+## 更新日志与版本规则
+
+- 网站页脚有版本号（当前 **v1.1**）和「更新日志」按钮，点开可以看每个版本的改动。
+- GitHub 仓库根目录的 [`CHANGELOG.md`](CHANGELOG.md) 会随文件上传同步展示，内容与网页里的更新日志一致。
+- **每次更新都必须写更新日志**，流程如下：
+  1. 版本号加一（例如 `1.1` → `1.2`）。
+  2. 在 `js/changelog.js` 的 `current` 改成新版本号，并在 `releases` 数组最前面追加本次 release。
+  3. 在 `CHANGELOG.md` 顶部追加同一条记录。
+  4. 把 `index.html` 里 `versionBadge` 的默认文本改成新版本号，并递增 `sw.js` 的缓存版本。
+  5. 重新上传到 GitHub（网页上传或 `git push`），Pages 会自动更新。
+- 当前 `js/changelog.js` 记录：v1.1（2026-12-19，扩建与更新日志）、v1.0（初始版本合集）。
 
 ## 最后
 

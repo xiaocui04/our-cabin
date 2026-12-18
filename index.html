@@ -144,7 +144,7 @@
 
     <section class="stage-shell" aria-label="像素小屋">
       <div class="stage" id="stage">
-        <canvas id="game" width="480" height="270" tabindex="0" aria-label="像素风小屋。使用方向键或 WASD 移动，E 键互动，Tab 切换角色。"></canvas>
+        <canvas id="game" width="640" height="360" tabindex="0" aria-label="像素风小屋。使用方向键或 WASD 移动，E 键互动，Tab 切换角色。"></canvas>
 
         <div class="bubble-layer" id="bubbleLayer" aria-live="polite" aria-atomic="true"></div>
         <div class="hover-tip" id="hoverTip" hidden></div>
@@ -199,9 +199,10 @@
     </section>
 
     <footer class="page-footer">
-      <p><span class="footer-heart" aria-hidden="true">♥</span><span id="footerQuote">四季与现实同步，小屋的灯一直亮着。</span></p>
+      <p><span class="footer-heart" aria-hidden="true">♥</span><span id="footerQuote">四季与现实同步，小屋的灯一直亮着。</span><span class="version-badge" id="versionBadge">v1.1</span></p>
       <div class="footer-links">
         <button class="text-btn" id="lockBtn" type="button">锁上小屋</button>
+        <button class="text-btn" id="changelogBtn" type="button">更新日志</button>
         <button class="text-btn" id="aboutBtn" type="button">关于这间小屋</button>
         <button class="text-btn" id="shareBtn" type="button">分享小屋</button>
       </div>
@@ -220,6 +221,7 @@
   </noscript>
 
   <script src="js/data.js" defer></script>
+  <script src="js/changelog.js" defer></script>
   <script src="js/scene.js" defer></script>
   <script src="js/door.js" defer></script>
   <script src="js/game.js" defer></script>
