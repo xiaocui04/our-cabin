@@ -622,7 +622,6 @@
     drawHills(ctx, p);
     drawGround(ctx, p);
     drawHouse(ctx, p, phase, t);
-    drawTree(ctx, p, phase, t);
     drawFence(ctx, p);
     drawPath(ctx, p);
     drawFlowerBed(ctx, p, st, t);
@@ -630,15 +629,25 @@
     drawBench(ctx, p, st, t);
     drawMailbox(ctx, p, st, t);
 
-    const chars = [];
+    // The tree is sorted together with the characters by its base line.
+    // That keeps the fence behind its trunk and lets a character behind the
+    // tree be covered by the canopy, while someone in front stays visible.
+    const renderables = [];
     Object.keys(st.characters).forEach(function (key) {
       const ch = st.characters[key];
-      if (ch) chars.push(ch);
+      if (ch) {
+        renderables.push({
+          y: ch.y,
+          fn: function () { S.drawCharacter(ctx, ch, p, t, false, null); }
+        });
+      }
     });
-    chars.sort(function (a, b) { return a.y - b.y; });
-    for (let i = 0; i < chars.length; i++) {
-      S.drawCharacter(ctx, chars[i], p, t, false, null);
-    }
+    renderables.push({
+      y: 190,
+      fn: function () { drawTree(ctx, p, phase, t); }
+    });
+    renderables.sort(function (a, b) { return a.y - b.y; });
+    for (let i = 0; i < renderables.length; i++) renderables[i].fn();
 
     drawForeground(ctx, p, st, t);
     drawAtmosphere(ctx, p, st, t);
