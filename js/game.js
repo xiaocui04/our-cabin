@@ -91,6 +91,16 @@
     data.candlesBlown = Boolean(saved.candlesBlown);
     data.sound = Boolean(saved.sound);
     data.decor = DECOR.normalize(saved.decor);
+    const savedCrop = saved.crop && typeof saved.crop === "object" ? saved.crop : {};
+    data.crop = {
+      spring: typeof savedCrop.spring === "string" ? savedCrop.spring : null,
+      summer: typeof savedCrop.summer === "string" ? savedCrop.summer : null,
+      autumn: typeof savedCrop.autumn === "string" ? savedCrop.autumn : null,
+      winter: typeof savedCrop.winter === "string" ? savedCrop.winter : null
+    };
+    const fire = Number(saved.fireLevel);
+    data.fireLevel = Math.max(1, Math.min(3, Number.isFinite(fire) ? Math.round(fire) : 1));
+    data.flowersWatered = Boolean(saved.flowersWatered);
     return { data, hadSaved: true };
   }
 
@@ -129,6 +139,8 @@
     cutscene: false,
     modalOpen: false,
     modalKind: null,
+    waterAnim: 0,
+    fireAnim: 0,
     cakeLit: true,
     hover: null,
     marker: null,
@@ -954,6 +966,10 @@
       updateBubblePosition();
       return;
     }
+    if (state.waterAnim > 0) state.waterAnim = Math.max(0, state.waterAnim - dt * 0.9);
+    if (state.fireAnim > 0) state.fireAnim = Math.max(0, state.fireAnim - dt * 0.8);
+    if (isOutside() && O.updateGate) O.updateGate(dt, state.characters);
+    else if (O.updateGate) O.updateGate(dt, null);
     updateControlled(dt);
     updateCompanion(dt);
     Object.keys(state.characters).forEach(function (key) {
@@ -1106,6 +1122,107 @@
     audio.sfx("talk");
   }
 
+  function waterFlowers() {
+    const already = Boolean(state.data.flowersWatered);
+    state.data.flowersWatered = true;
+    state.waterAnim = 1;
+    saveData();
+    showBubble(state.controlled, already
+      ? "又给小雏菊浇了一点水，花瓣上挂着亮晶晶的水珠。"
+      : "给小雏菊浇了水，叶子一下子精神了，花也开得更大了。", 4400);
+    const ch = controlledChar();
+    if (ch) ch.hop = 1.5;
+    if (ch) S.burstHearts(ch.x, ch.y - 30, 3);
+    audio.sfx("toggle");
+    refreshNear();
+  }
+
+  function addFirewood() {
+    const before = state.data.fireLevel || 2;
+    const next = Math.min(3, before + 1);
+    state.data.fireLevel = next;
+    state.fireAnim = 1;
+    saveData();
+    let line;
+    if (next === 3) line = "添了一把柴，火苗一下子窜高了，整间屋子都暖烘烘的。";
+    else if (next === 2) line = "添了柴，壁炉里的火旺起来了。";
+    else line = "火已经烧得很旺啦，再添就要把屋子烤热了。";
+    showBubble(state.controlled, line, 4400);
+    const ch = controlledChar();
+    if (ch) ch.hop = 1.5;
+    audio.sfx("toggle");
+    refreshNear();
+  }
+
+  function openCropPicker() {
+    if (state.modalOpen) return;
+    const season = state.snapshot.seasonKey;
+    const items = window.CABIN_CROPS.list(season);
+    const selected = state.data.crop[season] || "auto";
+    const cards = items.map(function (item) {
+      const active = item.id === selected;
+      return '<button class="crop-option' + (active ? " is-active" : "") + '" type="button" data-crop-id="' + esc(item.id) + '" aria-pressed="' + (active ? "true" : "false") + '">' +
+        '<span class="crop-icon" aria-hidden="true">' + esc(item.icon) + "</span>" +
+        '<span class="crop-name">' + esc(item.name) + "</span>" +
+        '<span class="crop-tip">' + esc(item.tip) + "</span>" +
+        "</button>";
+    }).join("");
+    return [
+      '<p class="modal-kicker">FIELD · 小菜地</p>',
+      '<h2 id="modalTitle">今年种点什么？</h2>',
+      '<p class="modal-sub">现在是小屋里的' + esc(state.snapshot.season.name) + '，点一种北方当季的菜，菜地会立刻种满它。</p>',
+      '<div class="crop-grid">' + cards + "</div>",
+      '<button class="crop-auto' + (selected === "auto" ? " is-active" : "") + '" type="button" data-crop-id="auto" aria-pressed="' + (selected === "auto" ? "true" : "false") + '">🌱 跟随默认：每季混种几样</button>',
+      '<p class="real-note">选择会保存在这台设备上，每个季节各记一种；到了下一个季节会自动换成当季可选的新菜。</p>',
+      '<div class="modal-actions"><button class="pixel-btn" type="button" data-close data-autofocus>种好啦</button></div>'
+    ].join("");
+  }
+
+  function openCropPicker() {
+    if (state.modalOpen) return;
+    openModal("crops", buildCropHtmlForCurrent());
+  }
+
+  function onCropChoice(event) {
+    const button = event.target && event.target.closest ? event.target.closest("[data-crop-id]") : null;
+    if (!button) return;
+    const id = button.getAttribute("data-crop-id");
+    const season = state.snapshot.seasonKey;
+    state.data.crop[season] = id === "auto" ? null : id;
+    saveData();
+    const scroll = modal.scrollTop;
+    const fromDecor = state.modalKind === "decor";
+    modalContent.innerHTML = fromDecor ? buildDecorHtml() : buildCropHtmlForCurrent();
+    modal.scrollTop = scroll;
+    const next = modalContent.querySelector('[data-crop-id="' + id + '"]');
+    if (next) next.focus({ preventScroll: true });
+    audio.sfx("toggle");
+    refreshNear();
+  }
+
+  function buildCropHtmlForCurrent() {
+    const season = state.snapshot.seasonKey;
+    const items = window.CABIN_CROPS.list(season);
+    const selected = state.data.crop[season] || "auto";
+    const cards = items.map(function (item) {
+      const active = item.id === selected;
+      return '<button class="crop-option' + (active ? " is-active" : "") + '" type="button" data-crop-id="' + esc(item.id) + '" aria-pressed="' + (active ? "true" : "false") + '">' +
+        '<span class="crop-icon" aria-hidden="true">' + esc(item.icon) + "</span>" +
+        '<span class="crop-name">' + esc(item.name) + "</span>" +
+        '<span class="crop-tip">' + esc(item.tip) + "</span>" +
+        "</button>";
+    }).join("");
+    return [
+      '<p class="modal-kicker">FIELD · 小菜地</p>',
+      '<h2 id="modalTitle">今年种点什么？</h2>',
+      '<p class="modal-sub">现在是小屋里的' + esc(state.snapshot.season.name) + '，点一种北方当季的菜，菜地会立刻种满它。</p>',
+      '<div class="crop-grid">' + cards + "</div>",
+      '<button class="crop-auto' + (selected === "auto" ? " is-active" : "") + '" type="button" data-crop-id="auto" aria-pressed="' + (selected === "auto" ? "true" : "false") + '">🌱 跟随默认：每季混种几样</button>',
+      '<p class="real-note">选择会保存在这台设备上，每个季节各记一种；到了下一个季节会自动换成当季可选的新菜。</p>',
+      '<div class="modal-actions"><button class="pixel-btn" type="button" data-close data-autofocus>种好啦</button></div>'
+    ].join("");
+  }
+
   function indoorFlavor(key) {
     let line;
     if (key === "window") {
@@ -1147,7 +1264,7 @@
 
   function actionLabel(key) {
     if (key === "door") return isOutside() ? "回小屋" : "去院子里走走";
-    if (key === "field") return "看看菜地";
+    if (key === "field") return "去菜地种点东西";
     if (key === "garden") return "看看花圃";
     if (key === "bench") return "在院子里歇一会儿";
     if (key === "tree") return "在树下待一会儿";
@@ -1159,6 +1276,8 @@
     if (key === "sofa") return "在沙发上靠一会儿";
     if (key === "tea") return "倒一杯热茶";
     if (key === "lamp") return "看看落地灯";
+    if (key === "flowers") return state.data.flowersWatered ? "再给花浇点水" : "给窗台的花浇水";
+    if (key === "fireplace") return "给壁炉添柴火";
     if (key === "bed") return "躺下休息";
     if (key === "chairLeft" || key === "chairRight") return "坐下休息";
     if (key === "envelope") return state.data.letterRead ? "再读一遍那封信" : "读桌上的信";
@@ -1183,6 +1302,16 @@
     if (key === "well") return "水井 · 打一桶井水";
     if (key === "gate") return "小院门 · 藤蔓和小灯笼";
     if (key === "window") return "窗户 · 看看窗外";
+    if (key === "flowers") return "窗台的花 · 浇一浇";
+    if (key === "fireplace") return "壁炉 · 添柴生火";
+    if (key === "field") {
+      const crop = state.data.crop[state.snapshot.seasonKey];
+      if (crop && window.CABIN_CROPS) {
+        const item = window.CABIN_CROPS.find(state.snapshot.seasonKey, crop);
+        if (item) return "菜地 · 现在种着" + item.name + " · 点一下换一种";
+      }
+      return "菜地 · 看看今年种了什么 · 点一下换一种";
+    }
     if (key === "bookshelf") return "书架 · 翻一翻书";
     if (key === "sofa") return "沙发 · 靠一会儿";
     if (key === "tea") return "茶桌 · 倒杯热茶";
@@ -1206,7 +1335,7 @@
     const layoutMap = currentLayout();
     const keys = isOutside()
       ? ["door", "field", "garden", "bench", "tree", "mailbox", "well", "gate"]
-      : ["bed", "chairLeft", "chairRight", "envelope", "gift", "door", "window", "bookshelf", "sofa", "tea", "lamp"];
+      : ["bed", "chairLeft", "chairRight", "envelope", "gift", "door", "window", "bookshelf", "sofa", "tea", "lamp", "flowers", "fireplace"];
 
     keys.forEach(function (key) {
       const layout = layoutMap[key];
@@ -1276,12 +1405,24 @@
       goToPlace(isOutside() ? "inside" : "outdoor");
       return;
     }
-    if (key === "field" || key === "garden" || key === "bench" || key === "tree" || key === "mailbox" || key === "well" || key === "gate") {
+    if (key === "field") {
+      openCropPicker();
+      return;
+    }
+    if (key === "garden" || key === "bench" || key === "tree" || key === "mailbox" || key === "well" || key === "gate") {
       outdoorFlavor(key);
       return;
     }
     if (key === "window") {
       openWindowView();
+      return;
+    }
+    if (key === "flowers") {
+      waterFlowers();
+      return;
+    }
+    if (key === "fireplace") {
+      addFirewood();
       return;
     }
     if (key === "bookshelf" || key === "sofa" || key === "tea" || key === "lamp") {
@@ -1573,7 +1714,7 @@
     const layout = currentLayout();
     const order = outside
       ? ["gate", "tree", "well", "mailbox", "bench", "garden", "field", "door"]
-      : ["tea", "window", "bookshelf", "lamp", "sofa", "door", "gift", "envelope", "chairRight", "chairLeft", "bed"];
+      : ["tea", "flowers", "fireplace", "window", "bookshelf", "lamp", "sofa", "door", "gift", "envelope", "chairRight", "chairLeft", "bed"];
     for (let i = 0; i < order.length; i++) {
       const key = order[i];
       const hit = layout[key] && layout[key].hit;
@@ -1704,6 +1845,7 @@
       return;
     }
     if (event.target.closest("[data-decor-kind]")) onDecorChoice(event);
+    if (event.target.closest("[data-crop-id]")) onCropChoice(event);
   });
 
   /* ------------------------------------------------------------------ *
@@ -2198,8 +2340,28 @@
       '<div class="decor-section-head"><h3>墙纸</h3><span>墙面的底色、条纹和小枝叶图案一起换色</span></div>',
       '<div class="decor-options">' + options(DECOR.WALLS, "wallpaper") + "</div>",
       "</section>",
+      '<section class="decor-section" aria-label="菜地作物">',
+      '<div class="decor-section-head"><h3>菜地</h3><span>现在种的是' + esc(state.snapshot.season.name) + '的菜</span></div>',
+      cropOptionsHtml(),
+      "</section>",
       '<div class="modal-actions"><button class="pixel-btn" type="button" data-close data-autofocus>回到小屋</button></div>'
     ].join("");
+  }
+
+  function cropOptionsHtml() {
+    const season = state.snapshot.seasonKey;
+    const items = window.CABIN_CROPS.list(season);
+    const selected = state.data.crop[season] || "auto";
+    const cards = items.map(function (item) {
+      const active = item.id === selected;
+      return '<button class="crop-option' + (active ? " is-active" : "") + '" type="button" data-crop-id="' + esc(item.id) + '" aria-pressed="' + (active ? "true" : "false") + '">' +
+        '<span class="crop-icon" aria-hidden="true">' + esc(item.icon) + "</span>" +
+        '<span class="crop-name">' + esc(item.name) + "</span>" +
+        '<span class="crop-tip">' + esc(item.tip) + "</span>" +
+        "</button>";
+    }).join("");
+    return '<div class="crop-grid">' + cards + "</div>" +
+      '<button class="crop-auto' + (selected === "auto" ? " is-active" : "") + '" type="button" data-crop-id="auto" aria-pressed="' + (selected === "auto" ? "true" : "false") + '">🌱 跟随默认：每季混种几样</button>';
   }
 
   let windowViewTimer = 0;
@@ -2610,6 +2772,9 @@
       openChangelog: openChangelog,
       openDecor: openDecor,
       openWindowView: openWindowView,
+      openCropPicker: openCropPicker,
+      waterFlowers: waterFlowers,
+      addFirewood: addFirewood,
       goToPlace: goToPlace,
       openLetter: openLetter,
       openGift: openGift,

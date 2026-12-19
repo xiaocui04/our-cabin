@@ -14,6 +14,9 @@
   const S = window.CABIN_SCENE;
 
   const GATE_SHIFT = 56;
+  // How far the little gate is currently swung open (0 closed .. 1 open).
+  // It opens by itself when either character walks up to the gate.
+  let gateOpen = 0;
 
   const bounds = { left: 24, right: 616, top: 122, bottom: 346 };
 
@@ -25,7 +28,11 @@
     { x: 574, y: 136, w: 20, h: 54 },      // tree trunk
     { x: 188, y: 207, w: 28, h: 37 },      // mailbox
     { x: 295, y: 196, w: 38, h: 40 },      // stone well
-    { x: 156, y: 274, w: 122, h: 72 }      // little garden gate (nudged right of the flower bed)
+    // Only the two posts of the little gate are solid: the double doors swing
+    // open automatically when a character walks up, so the passage between the
+    // posts (local x 116..204 + GATE_SHIFT, i.e. 172..260) stays walkable.
+    { x: 162, y: 276, w: 11, h: 68 },      // garden gate left post
+    { x: 260, y: 276, w: 11, h: 68 }       // garden gate right post
   ];
 
   const LAYOUT = {
@@ -253,7 +260,7 @@
     C.ellipse(ctx, 456, 342, 110, 18, "rgba(255, 243, 185, 0.06)");
   }
 
-  function drawHouse(ctx, p, phase, t) {
+  function drawHouse(ctx, p, phase, t, seasonKey) {
     C.ellipse(ctx, 168, 188, 138, 12, "rgba(35, 24, 18, 0.22)");
     const wall = p.wall;
     const trim = p.trimDark;
@@ -297,6 +304,9 @@
     C.line(ctx, 160, 18, 298, 68, "#7a453a", 2);
     C.rect(ctx, 20, 64, 284, 6, "#713f35");
     C.rect(ctx, 24, 64, 276, 1, "rgba(255, 220, 180, 0.25)");
+
+    // winter: a thick blanket of snow on the roof and chimney cap
+    if (seasonKey === "winter") drawRoofSnow(ctx, t);
 
     // windows
     const lit = phase.lamp > 0.25;
@@ -347,6 +357,65 @@
     C.rect(ctx, 195, 113, 3, 4, lit ? "#ffe4a0" : "#d7c39e");
     C.rect(ctx, 130, 184, 62, 4, "#9e8d79");
     C.rect(ctx, 137, 188, 48, 3, "#b7a58c");
+  }
+
+  function drawRoofSnow(ctx, t) {
+    const snow = "#f3fafd";
+    const snowShade = "#d5e8f0";
+    const snowLight = "#ffffff";
+    // main snow layer clipped to the roof triangle
+    ctx.save();
+    ctx.beginPath();
+    ctx.moveTo(24, 68);
+    ctx.lineTo(160, 18);
+    ctx.lineTo(298, 68);
+    ctx.closePath();
+    ctx.clip();
+    // Thick snow blanket: from the ridge down to about 70% of the roof slope,
+    // following the two slopes of the triangle.
+    C.poly(ctx, [[24, 32], [160, 6], [298, 38], [298, 64], [24, 64]], snow);
+    // soft blue shading along the left (windward) slope
+    C.poly(ctx, [[24, 32], [160, 6], [160, 13], [24, 41]], snowShade);
+    // rounded clumps where the snow has piled up unevenly
+    for (let x = 26; x < 300; x += 14) {
+      const h = 3 + Math.round(Math.abs(Math.sin(x * 0.23 + 0.4)) * 4);
+      C.ellipse(ctx, x, 34 + Math.abs(x - 160) * 0.17, 8, h, snow);
+    }
+    // a few drifting highlights on the sunny side
+    C.line(ctx, 64, 33, 156, 12, snowLight, 2);
+    C.line(ctx, 164, 12, 262, 36, "rgba(255, 255, 255, 0.7)", 1);
+    for (let i = 0; i < 6; i++) {
+      const hx = 76 + i * 32;
+      const hy = 20 + Math.abs(hx - 160) * 0.17 + 8;
+      C.ellipse(ctx, hx, hy, 5, 1.4, "rgba(255, 255, 255, 0.65)");
+    }
+    ctx.restore();
+    // snow overhanging the eaves
+    for (let x = 22; x < 300; x += 8) {
+      const depth = 2 + Math.round(Math.abs(Math.sin(x * 0.3 + 0.7)) * 3);
+      C.ellipse(ctx, x + 3, 63 + Math.round(Math.abs(Math.sin(x * 0.21)) * 2), 5, depth, snow);
+    }
+    C.rect(ctx, 20, 64, 284, 3, snowShade);
+    C.rect(ctx, 20, 63, 284, 2, snow);
+    // icicles hanging under the eaves
+    for (let i = 0; i < 16; i++) {
+      const ix = 32 + i * 17 + (i % 3) * 3;
+      const len = 3 + (i % 4) * 2;
+      C.poly(ctx, [[ix, 69], [ix + 3, 69], [ix + 1.5, 69 + len]], "rgba(214, 238, 247, 0.9)");
+      C.rect(ctx, ix + 1, 70, 1, Math.max(1, len - 2), "rgba(255, 255, 255, 0.7)");
+    }
+    // snow cap on the chimney
+    C.ellipse(ctx, 233, 21, 16, 4, snow);
+    C.ellipse(ctx, 231, 20, 9, 2, snowLight);
+    C.rect(ctx, 219, 21, 28, 2, snowShade);
+    // a little snow piled on the door step
+    C.ellipse(ctx, 161, 188, 34, 3, "rgba(243, 250, 253, 0.9)");
+    // slow falling snowflakes that drift across the roof
+    for (let i = 0; i < 26; i++) {
+      const fx = (hash(i + 3) * 290 + Math.sin(t * 0.5 + i) * 10) % 290 + 10;
+      const fy = 6 + ((hash(i + 17) * 100 + t * (6 + (i % 4) * 2)) % 60);
+      C.rect(ctx, fx, fy, i % 4 === 0 ? 2 : 1, i % 4 === 0 ? 2 : 1, "rgba(255, 255, 255, 0.85)");
+    }
   }
 
   function drawTree(ctx, p, st, t) {
@@ -575,28 +644,37 @@
     C.rect(ctx, 104, 303, 1, 6, night ? "#fff1c2" : "#e9d6b4");
 
     // two gate leaves with planks, rails, braces, carved hearts and knobs
+    // When gateOpen goes to 1 the leaves foreshorten towards their hinges, so
+    // the passage between the posts reads as swung open.
     const leafTop = 294;
     const leafBottom = 349;
     const leafH = leafBottom - leafTop;
-    function gateLeaf(x, w, knobX) {
+    function gateLeaf(hingeX, outerSide, fullW, knobOffset) {
+      const openW = Math.max(5, Math.round(fullW * (1 - 0.82 * gateOpen)));
+      const x = outerSide === "left" ? hingeX : hingeX - openW;
+      const w = openW;
+      const knobX = outerSide === "left" ? x + w - 6 : x + 6;
       C.rect(ctx, x, leafTop, w, leafH, "#a97752");
       for (let gx = x + 8; gx < x + w - 2; gx += 8) C.rect(ctx, gx, leafTop + 2, 1, leafH - 4, "#8a5f43");
       C.rect(ctx, x, leafTop, w, 5, "#bb8a62");
       C.rect(ctx, x, leafTop, w, 1, "#d3a67b");
       C.rect(ctx, x, leafBottom - 6, w, 6, "#8f6447");
       C.rect(ctx, x, leafBottom - 6, w, 1, "#a97b58");
-      C.line(ctx, x + 3, leafBottom - 8, x + w - 4, leafTop + 7, "#93684a");
-      C.line(ctx, x + 4, leafBottom - 8, x + w - 3, leafTop + 7, "#a97b52");
-      drawGateHeart(ctx, x + Math.round(w / 2) - 3, leafTop + 20, 2, "#f0d6b4");
+      if (w > 16) {
+        C.line(ctx, x + 3, leafBottom - 8, x + w - 4, leafTop + 7, "#93684a");
+        C.line(ctx, x + 4, leafBottom - 8, x + w - 3, leafTop + 7, "#a97b52");
+        drawGateHeart(ctx, x + Math.round(w / 2) - 3, leafTop + 20, 2, "#f0d6b4");
+      }
       C.circle(ctx, knobX, leafTop + 31, 2, "#f2d48a");
       C.rect(ctx, knobX - 1, leafTop + 29, 1, 1, "#fff3c8");
-      // hinges
-      C.rect(ctx, x, leafTop + 5, 3, 3, "#5f4432");
-      C.rect(ctx, x, leafBottom - 10, 3, 3, "#5f4432");
+      // hinges on the post side
+      const hx = outerSide === "left" ? x : x + w - 3;
+      C.rect(ctx, hx, leafTop + 5, 3, 3, "#5f4432");
+      C.rect(ctx, hx, leafBottom - 10, 3, 3, "#5f4432");
     }
-    gateLeaf(116, 42, 152);
-    gateLeaf(162, 42, 168);
-
+    // Left leaf hinges on the left post (116), right leaf hinges on the right post (204).
+    gateLeaf(116, "left", 42, 36);
+    gateLeaf(204, "right", 42, 36);
     // ---- climbing vines and seasonal dressing ----
     if (season === "winter") {
       // bare twigs with snow caps and a few red berries
@@ -920,6 +998,164 @@
     C.rect(ctx, 57, 322, 1, 1, p.accent);
   }
 
+  /* ------------------------------------------------------------------ *
+   * crops the player chose for the field (one crop fills the whole field)
+   * ------------------------------------------------------------------ */
+
+  function drawCropAt(ctx, id, x, y, sway, r, c) {
+    if (id === "bocai" || id === "baicai") {
+      const dark = c % 2 === 0;
+      C.ellipse(ctx, x - 2 + sway, y - 4, 5, 3, dark ? "#4f8050" : "#78a865");
+      C.ellipse(ctx, x + 3 + sway, y - 4, 5, 3, dark ? "#5b8c56" : "#86b370");
+      C.ellipse(ctx, x + sway, y - 7, 4, 3, dark ? "#6a9a5e" : "#98c27a");
+      C.rect(ctx, x + sway, y - 6, 1, 6, dark ? "#3f6b42" : "#628e55");
+    } else if (id === "xiaocong") {
+      C.rect(ctx, x - 3 + sway, y - 13, 1, 13, "#5c8d4e");
+      C.rect(ctx, x + sway, y - 16, 1, 16, "#6da05b");
+      C.rect(ctx, x + 3 + sway, y - 12, 1, 12, "#4f7d46");
+      C.rect(ctx, x - 2 + sway, y - 6, 1, 6, "#e0e3ba");
+      C.rect(ctx, x + 1 + sway, y - 4, 1, 4, "#d8dfad");
+    } else if (id === "jiucai") {
+      for (let k = 0; k < 4; k++) C.rect(ctx, x - 4 + k * 3 + sway, y - 14 - (k % 2) * 3, 1, 15 + (k % 2) * 3, k % 2 ? "#4f8148" : "#5f9455");
+      C.rect(ctx, x - 3 + sway, y - 3, 7, 3, "#e4e5bb");
+    } else if (id === "wandou") {
+      C.rect(ctx, x - 1 + sway, y - 10, 1, 11, "#6b9b5c");
+      C.ellipse(ctx, x - 4 + sway, y - 8, 3, 1.5, "#78a967");
+      C.ellipse(ctx, x + 3 + sway, y - 6, 3, 1.5, "#6b9b58");
+      C.ellipse(ctx, x + 5 + sway, y - 11, 2.5, 1.2, "#7dae6d");
+      C.circle(ctx, x - 4 + sway, y - 11, 2, c % 3 === 0 ? "#ae8bc5" : "#f5e9ef");
+      C.circle(ctx, x + 4 + sway, y - 8, 1.8, c % 2 ? "#f5e9ef" : "#d6b5dd");
+      C.rect(ctx, x + sway, y - 4, 1, 4, "#5e8a51");
+    } else if (id === "chunluobo") {
+      C.rect(ctx, x - 3 + sway, y - 12, 1, 8, "#5f8e54");
+      C.rect(ctx, x + sway, y - 14, 1, 10, "#6d9b5f");
+      C.rect(ctx, x + 3 + sway, y - 11, 1, 8, "#58864f");
+      C.ellipse(ctx, x - 4 + sway, y - 16, 3, 4, "#76a364");
+      C.ellipse(ctx, x + 4 + sway, y - 15, 3, 4, "#7daa6a");
+      C.ellipse(ctx, x + sway, y - 2, 4, 5, c % 2 ? "#e2d7c2" : "#cf635b");
+      C.ellipse(ctx, x + sway, y - 3, 2, 2.5, c % 2 ? "#f2ead8" : "#e07b70");
+    } else if (id === "shengcai") {
+      C.circle(ctx, x - 4 + sway, y - 4, 4, "#98bd78");
+      C.circle(ctx, x + 4 + sway, y - 4, 4, "#8eb571");
+      C.circle(ctx, x + sway, y - 7, 4.3, "#bed58f");
+      C.circle(ctx, x + sway, y - 5, 2.2, "#dce7aa");
+      C.rect(ctx, x + sway, y - 2, 1, 4, "#7da365");
+    } else if (id === "yumi") {
+      C.rect(ctx, x + sway, y - 27, 2, 28, "#528247");
+      C.poly(ctx, [[x + 1 + sway, y - 20], [x - 10 + sway, y - 26], [x - 2 + sway, y - 18]], "#659552");
+      C.poly(ctx, [[x + 1 + sway, y - 15], [x + 11 + sway, y - 21], [x + 3 + sway, y - 13]], "#5d8e4d");
+      C.rect(ctx, x + 2 + sway, y - 30, 1, 5, "#d8bd6a");
+      C.rect(ctx, x - 1 + sway, y - 28, 1, 3, "#d8bd6a");
+      C.rect(ctx, x + 6 + sway, y - 19, 1, 4, "#c9ad5f");
+      C.ellipse(ctx, x + 5 + sway, y - 14, 2.7, 5, "#e7be55");
+      C.rect(ctx, x + 4 + sway, y - 17, 1, 7, "#f3da87");
+    } else if (id === "xihongshi") {
+      C.rect(ctx, x + 6 + sway, y - 21, 1, 22, "#a17b57");
+      C.rect(ctx, x + sway, y - 15, 1, 16, "#588646");
+      C.ellipse(ctx, x - 4 + sway, y - 12, 4, 2, "#639452");
+      C.ellipse(ctx, x + 3 + sway, y - 8, 4, 2, "#5a8a4b");
+      C.circle(ctx, x - 4 + sway, y - 9, 2.7, "#d75b4d");
+      C.circle(ctx, x + 3 + sway, y - 5, 2.6, "#e36b50");
+      C.rect(ctx, x - 4 + sway, y - 12, 1, 2, "#5d8247");
+      C.rect(ctx, x + 2 + sway, y - 8, 1, 2, "#5d8247");
+      C.circle(ctx, x + 4 + sway, y - 12, 1.8, "#f1ca57");
+    } else if (id === "huanggua") {
+      C.rect(ctx, x + 5 + sway, y - 18, 1, 20, "#9b7c58");
+      C.rect(ctx, x - 1 + sway, y - 13, 1, 15, "#4e8449");
+      C.ellipse(ctx, x - 3 + sway, y - 9, 3.5, 2, "#609654");
+      C.ellipse(ctx, x + 3 + sway, y - 6, 3.5, 2, "#5a8d4e");
+      C.ellipse(ctx, x + 5 + sway, y - 12, 2.7, 1.1, "#6b9d5c");
+      C.ellipse(ctx, x - 2 + sway, y - 3, 2, 4.3, "#75a856");
+      C.ellipse(ctx, x + 2 + sway, y - 4, 1.7, 3.7, "#8ab665");
+      C.circle(ctx, x + 4 + sway, y - 10, 2, "#f2ca54");
+      C.circle(ctx, x - 3 + sway, y - 6, 1.7, "#f5d86d");
+    } else if (id === "doujiao") {
+      C.rect(ctx, x + 5 + sway, y - 18, 1, 20, "#9b7c58");
+      C.rect(ctx, x - 1 + sway, y - 13, 1, 15, "#4e8449");
+      C.ellipse(ctx, x - 3 + sway, y - 11, 3.5, 2, "#609654");
+      C.ellipse(ctx, x + 3 + sway, y - 8, 3.5, 2, "#5a8d4e");
+      C.ellipse(ctx, x + 5 + sway, y - 13, 2.7, 1.1, "#6b9d5c");
+      C.rect(ctx, x - 3 + sway, y - 9, 1, 10, "#7fa857");
+      C.rect(ctx, x + 1 + sway, y - 7, 1, 11, "#93b765");
+      C.rect(ctx, x + 4 + sway, y - 8, 1, 9, "#72a153");
+      C.rect(ctx, x - 4 + sway, y - 4, 1, 5, "#87ad5e");
+      C.circle(ctx, x - 3 + sway, y - 11, 1.8, "#b18bc9");
+      C.circle(ctx, x + 4 + sway, y - 9, 1.6, "#e8d9ef");
+    } else if (id === "qiezi") {
+      C.rect(ctx, x + sway, y - 14, 1, 15, "#5e8a4b");
+      C.ellipse(ctx, x - 3 + sway, y - 9, 3.6, 1.7, "#6f9b57");
+      C.ellipse(ctx, x + 2 + sway, y - 5, 3.3, 5.2, "#6f4c8e");
+      C.ellipse(ctx, x + 2 + sway, y - 5, 1.8, 4.1, "#9270b0");
+      C.rect(ctx, x + sway, y - 10, 4, 2, "#4f7844");
+    } else if (id === "lajiao") {
+      C.rect(ctx, x + sway, y - 14, 1, 15, "#5e8a4b");
+      C.ellipse(ctx, x - 3 + sway, y - 9, 3.6, 1.7, "#6f9b57");
+      C.ellipse(ctx, x + 2 + sway, y - 5, 2.8, 3.9, c % 3 === 0 ? "#d94f44" : "#7fa04b");
+      C.rect(ctx, x + sway, y - 9, 3, 2, "#4f7844");
+      C.rect(ctx, x + 2 + sway, y - 8, 1, 1, "#f1d878");
+    } else if (id === "nangua") {
+      C.ellipse(ctx, x - 4 + sway, y - 5, 7, 3, "#4d8048");
+      C.ellipse(ctx, x + 5 + sway, y - 5, 6, 3, "#5e9257");
+      C.circle(ctx, x + sway, y - 8, 3.2, "#f2c94d");
+      C.circle(ctx, x + sway, y - 8, 1.2, "#d38a43");
+      if (c % 3 === 0) {
+        C.ellipse(ctx, x - 4 + sway, y - 1, 6, 4.5, "#da8a3e");
+        C.ellipse(ctx, x - 4 + sway, y - 1, 4.4, 3.6, "#eda44f");
+        C.rect(ctx, x - 5 + sway, y - 6, 2, 2, "#61864b");
+        C.rect(ctx, x - 4 + sway, y - 3, 1, 6, "#b66b31");
+      }
+    } else if (id === "dabaicai") {
+      C.ellipse(ctx, x + sway, y - 5, 7, 6, "#7ca36b");
+      C.ellipse(ctx, x + sway, y - 6, 5.6, 5, "#a8bf8a");
+      C.ellipse(ctx, x + sway, y - 6, 3.4, 4.2, "#dfe3b1");
+      C.rect(ctx, x - 3 + sway, y - 3, 1, 5, "#5e8856");
+      C.rect(ctx, x + 3 + sway, y - 3, 1, 5, "#5e8856");
+    } else if (id === "luobo") {
+      C.rect(ctx, x - 3 + sway, y - 13, 1, 9, "#608b52");
+      C.rect(ctx, x + sway, y - 16, 1, 11, "#709c5f");
+      C.rect(ctx, x + 3 + sway, y - 12, 1, 8, "#59854e");
+      C.ellipse(ctx, x - 4 + sway, y - 16, 3.5, 4, "#7da66a");
+      C.ellipse(ctx, x + sway, y - 18, 3, 4, "#84ad72");
+      C.ellipse(ctx, x + sway, y - 3, 5, 6, c % 3 === 0 ? "#9db48a" : "#e8e2cf");
+      C.ellipse(ctx, x + sway, y - 4, 2.5, 3.5, c % 3 === 0 ? "#b8c8a3" : "#f7f1df");
+    } else if (id === "huluobo") {
+      C.rect(ctx, x - 4 + sway, y - 11, 1, 7, "#658e55");
+      C.rect(ctx, x + sway, y - 14, 1, 9, "#76a064");
+      C.rect(ctx, x + 4 + sway, y - 11, 1, 7, "#5a844d");
+      C.rect(ctx, x - 2 + sway, y - 13, 1, 5, "#83aa70");
+      C.rect(ctx, x + 2 + sway, y - 15, 1, 6, "#83aa70");
+      C.poly(ctx, [[x - 3 + sway, y - 3], [x + 3 + sway, y - 3], [x + sway, y + 5]], "#dc873c");
+      C.rect(ctx, x - 1 + sway, y - 1, 1, 4, "#f3a451");
+    } else if (id === "dongxiaomai") {
+      C.ellipse(ctx, x, y + 2, 9, 3, "#eaf3f7");
+      C.ellipse(ctx, x + sway, y - 1, 7.5, 2.5, "#f5fbfe");
+      C.rect(ctx, x - 4 + sway, y - 6, 1, 7, "#64936a");
+      C.rect(ctx, x - 1 + sway, y - 9, 1, 10, "#7ba77b");
+      C.rect(ctx, x + 2 + sway, y - 7, 1, 8, "#66966b");
+      C.rect(ctx, x + 4 + sway, y - 4, 1, 5, "#5e8e66");
+      C.ellipse(ctx, x + sway, y + 1, 5, 1.5, "#f7fcff");
+    } else if (id === "dasuan") {
+      C.ellipse(ctx, x, y + 2, 9, 3, "#eaf3f7");
+      C.ellipse(ctx, x + sway, y - 1, 7.5, 2.5, "#f5fbfe");
+      C.rect(ctx, x - 2 + sway, y - 8, 2, 9, "#5b8a60");
+      C.rect(ctx, x + 2 + sway, y - 10, 2, 10, "#70a071");
+      C.rect(ctx, x - 4 + sway, y - 5, 2, 6, "#56835a");
+      C.rect(ctx, x + sway, y - 4, 1, 4, "#d0dabd");
+    }
+  }
+
+  function drawChosenCrop(ctx, cropId, season, t, rows) {
+    for (let r = 0; r < rows.length; r++) {
+      const y = rows[r];
+      for (let c = 0; c < 13; c++) {
+        const x = 360 + c * 19 + (r % 2) * 2;
+        if (r < 2 && x > 552) continue;
+        const sway = Math.sin(t * 1.1 + c * 0.6 + r) * 0.8;
+        drawCropAt(ctx, cropId, x, y, sway, r, c);
+      }
+    }
+  }
+
   function drawField(ctx, p, st, t) {
     const season = st.snapshot.seasonKey;
     C.ellipse(ctx, 470, 329, 132, 8, "rgba(38, 28, 19, 0.18)");
@@ -931,7 +1167,11 @@
       C.rect(ctx, 350, y + 3, 240, 1, "rgba(255, 225, 180, 0.08)");
     }
 
+    const cropId = st.data && st.data.crop && st.data.crop[season];
     const rows = [232, 252, 272, 292, 312];
+    if (cropId) {
+      drawChosenCrop(ctx, cropId, season, t, rows);
+    } else {
     for (let r = 0; r < rows.length; r++) {
       const y = rows[r];
       for (let c = 0; c < 13; c++) {
@@ -1125,6 +1365,7 @@
         }
       }
     }
+    }
 
     // wooden field border
     C.rect(ctx, 340, 200, 260, 5, "#5a3d2c");
@@ -1293,6 +1534,8 @@
 
     drawSeasonBits(ctx, p, st, t);
 
+    // gentle rain splashes on the yard ground are drawn in drawField instead
+
     // Weather overlay: cloudy days dim the light, rainy days add a cool tint.
     const weather = st.snapshot.weather;
     if (weather) {
@@ -1338,7 +1581,7 @@
     drawSky(ctx, p, phase, t, st.snapshot.weather);
     drawHills(ctx, p);
     drawGround(ctx, p);
-    if (!st.noHouse) drawHouse(ctx, p, phase, t);
+    if (!st.noHouse) drawHouse(ctx, p, phase, t, st.snapshot.seasonKey);
     drawFence(ctx, p);
     drawPath(ctx, p);
     drawFlowerBed(ctx, p, st, t);
@@ -1375,12 +1618,36 @@
     }
   }
 
+  // Called every frame from the game loop: decides whether the gate should be
+  // open (a character is standing in or near the passage between the posts).
+  function updateGate(dt, characters) {
+    let near = false;
+    if (characters) {
+      const keys = Object.keys(characters);
+      for (let i = 0; i < keys.length; i++) {
+        const ch = characters[keys[i]];
+        if (!ch) continue;
+        const cx = ch.x;
+        const cy = ch.y;
+        // local coordinates of the gate (after GATE_SHIFT)
+        if (cx > 168 && cx < 266 && cy > 252 && cy < 346) { near = true; break; }
+      }
+    }
+    const target = near ? 1 : 0;
+    const speed = dt * 7.5;
+    if (gateOpen < target) gateOpen = Math.min(target, gateOpen + speed);
+    else if (gateOpen > target) gateOpen = Math.max(target, gateOpen - speed);
+    return gateOpen;
+  }
+
   window.CABIN_OUTDOOR = {
     W: W,
     H: H,
     bounds: bounds,
     SOLIDS: SOLIDS,
     LAYOUT: LAYOUT,
-    draw: draw
+    draw: draw,
+    updateGate: updateGate,
+    getGateOpen: function () { return gateOpen; }
   };
 })();

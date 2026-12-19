@@ -1,7 +1,7 @@
 /* A small network-first service worker.
    New uploads win immediately; offline visits still get the last cabin. */
 
-const CACHE = "our-cabin-v18";
+const CACHE = "our-cabin-v21";
 const ASSETS = [
   "./",
   "./index.html",
@@ -10,6 +10,7 @@ const ASSETS = [
   "./js/weather.js",
   "./js/changelog.js",
   "./js/decor.js",
+  "./js/crops.js",
   "./js/scene.js",
   "./js/outdoor.js",
   "./js/windowview.js",

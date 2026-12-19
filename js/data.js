@@ -552,7 +552,10 @@
     candlesYear: 0,
     cakeOpenedYear: 0,
     sound: false,
-    decor: { rug: "season", wallpaper: "season" }
+    decor: { rug: "season", wallpaper: "season" },
+    fireLevel: 1,
+    flowersWatered: false,
+    crop: { spring: null, summer: null, autumn: null, winter: null }
   };
 
   const DOOR = {

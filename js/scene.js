@@ -94,6 +94,16 @@
       interact: { x: 600, y: 258 },
       hover: { x: 620, y: 176 },
       hit: { x: 604, y: 156, w: 30, h: 92 }
+    },
+    flowers: {
+      interact: { x: 292, y: 140 },
+      hover: { x: 292, y: 72 },
+      hit: { x: 278, y: 68, w: 34, h: 36 }
+    },
+    fireplace: {
+      interact: { x: 420, y: 208 },
+      hover: { x: 420, y: 120 },
+      hit: { x: 385, y: 76, w: 69, h: 116 }
     }
   };
 
@@ -746,15 +756,44 @@
   }
 
   function drawSillProps(ctx, p, st, t) {
-    // little vase
+    // little vase with a tiny bouquet — can be watered
+    const watered = Boolean(st.data && st.data.flowersWatered);
+    const waterAnim = st.waterAnim || 0;
+    const bloom = watered ? 1.15 + Math.sin(t * 1.4) * 0.04 : 1;
     C.rect(ctx, 287, 84, 12, 9, "#b97052");
     C.rect(ctx, 289, 82, 8, 3, "#d08e69");
     C.rect(ctx, 288, 86, 10, 2, "rgba(255, 231, 199, 0.22)");
+    // water droplets on the pot rim when watered
+    if (watered) {
+      C.rect(ctx, 289, 92, 1, 1, "rgba(160, 212, 235, 0.8)");
+      C.rect(ctx, 295, 91, 1, 1, "rgba(160, 212, 235, 0.7)");
+    }
     C.line(ctx, 292, 82, 288, 75, "#6d8b5d");
     C.line(ctx, 293, 82, 298, 74, "#6d8b5d");
-    C.circle(ctx, 288, 74, 3, p.accent);
-    C.circle(ctx, 299, 73, 2, p.accentSoft);
-    C.rect(ctx, 293, 75, 2, 2, "#f1d26b");
+    // blossoms get a touch larger and brighter once watered
+    const petalA = watered ? "#f08aa6" : p.accent;
+    const petalB = watered ? "#ffd6df" : p.accentSoft;
+    C.circle(ctx, 288, 74, 3 * bloom, petalA);
+    C.circle(ctx, 299, 73, 2 * bloom, petalB);
+    C.circle(ctx, 293, 69, 2.6 * bloom, watered ? "#ffc7d4" : p.accentSoft);
+    C.circle(ctx, 293, 74, 2, "#f1d26b");
+    if (watered) {
+      C.rect(ctx, 286, 77, 2, 2, "#9fce6a");
+      C.rect(ctx, 300, 77, 2, 2, "#8ec15e");
+      C.rect(ctx, 293, 70, 2, 2, "#f9e08d");
+    }
+    // falling water drops during the watering animation
+    if (waterAnim > 0) {
+      for (let i = 0; i < 6; i++) {
+        const drop = (1 - waterAnim) * 1.2 + i * 0.11;
+        const dx = 284 + i * 3.2;
+        const dy = 60 + drop * 24;
+        if (drop < 1) {
+          C.rect(ctx, dx, dy, 1, 3, "rgba(151, 207, 235, 0.85)");
+          C.rect(ctx, dx, dy + 3, 1, 1, "rgba(223, 243, 252, 0.9)");
+        }
+      }
+    }
 
     // candle
     C.rect(ctx, 189, 87, 6, 8, "#f1dfbf");
@@ -1852,30 +1891,68 @@
     C.rect(ctx, x + 15, y + 96, 39, 4, "#6f5a4b");
     C.rect(ctx, x + 17, y + 99, 35, 2, "#5e493d");
 
-    // logs
+    // fire level: 1 = embers / small, 2 = normal, 3 = roaring after adding wood
+    const fireLevel = Math.max(1, Math.min(3, (st.data && st.data.fireLevel) || 2));
+    const fireAnim = st.fireAnim || 0;
+    const grow = fireAnim > 0 ? 1 + Math.min(0.28, fireAnim * 0.5) : 1;
+
+    // logs — more logs appear as the fire gets bigger
     C.rect(ctx, x + 23, y + 86, 22, 4, "#5a3b2d");
     C.rect(ctx, x + 27, y + 82, 18, 4, "#6d4835");
     C.rect(ctx, x + 24, y + 89, 20, 3, "#493025");
-
-    // flames
-    const flick = Math.sin(t * 8.4) * 0.5 + Math.sin(t * 13.7) * 0.3;
-    const flameX = x + 34;
-    const baseY = y + 87;
-    C.rect(ctx, flameX - 7, baseY - 8, 14, 8, "rgba(232, 103, 48, 0.55)");
-    for (let i = 0; i < 3; i++) {
-      const fh = 12 + Math.round(Math.sin(t * 7 + i * 2.1) * 4);
-      const fx = flameX - 6 + i * 5;
-      C.rect(ctx, fx, baseY - fh, 4, fh, i === 1 ? "#ffd26e" : "#f08a3e");
-      C.rect(ctx, fx + 1, baseY - fh + 2, 2, Math.max(2, fh - 5), i === 1 ? "#fff0b0" : "#ffc35c");
+    if (fireLevel >= 3) {
+      C.rect(ctx, x + 20, y + 82, 6, 4, "#7a5239");
+      C.rect(ctx, x + 46, y + 84, 5, 4, "#6b4632");
+      C.rect(ctx, x + 34, y + 79, 14, 3, "#84593d");
+      // glowing embers under the fresh wood
+      C.rect(ctx, x + 25, y + 89, 4, 1, "#ff9a4d");
+      C.rect(ctx, x + 33, y + 88, 3, 1, "#ffc35c");
+      C.rect(ctx, x + 42, y + 89, 4, 1, "#ff7e3e");
     }
 
-    // sparks
-    for (let i = 0; i < 5; i++) {
+    // flames — taller and wider with every level
+    const flameX = x + 34;
+    const baseY = y + 87;
+    const scale = fireLevel === 1 ? 0.62 : fireLevel === 2 ? 1 : 1.62;
+    const count = fireLevel === 1 ? 2 : fireLevel === 2 ? 3 : 5;
+    const halfBase = Math.round(7 * (0.7 + scale * 0.55));
+    C.rect(ctx, flameX - halfBase, baseY - Math.round(8 * scale), halfBase * 2, Math.round(8 * scale), fireLevel === 1 ? "rgba(232, 103, 48, 0.32)" : "rgba(232, 103, 48, 0.55)");
+    if (fireLevel >= 3) {
+      // soft halo around the roaring fire
+      ctx.save();
+      ctx.globalCompositeOperation = "screen";
+      glow(ctx, flameX, baseY - 16, 26, "rgba(255, 158, 70, 0.28)");
+      ctx.restore();
+    }
+    for (let i = 0; i < count; i++) {
+      const center = i === Math.floor(count / 2);
+      const fh = Math.round((11 + Math.sin(t * 7 + i * 2.1) * 4 + (center ? 4 : 0)) * scale * grow);
+      const fx = flameX - Math.round(count * 2.6) + i * Math.round(count === 5 ? 3 : 5);
+      const fw = fireLevel >= 3 ? 4 : 4;
+      C.rect(ctx, fx, baseY - fh, fw, fh, center ? "#ffd26e" : "#f08a3e");
+      C.rect(ctx, fx + 1, baseY - fh + 2, 2, Math.max(2, fh - 5), center ? "#fff0b0" : "#ffc35c");
+      if (fireLevel >= 3 && i % 2 === 0) {
+        C.rect(ctx, fx - 1, baseY - Math.round(fh * 0.45), 1, Math.round(fh * 0.4), "#ff9f4d");
+      }
+    }
+    // a few upward flame tips for the biggest fire
+    if (fireLevel >= 3) {
+      for (let i = 0; i < 4; i++) {
+        const tipX = flameX - 8 + i * 5 + Math.round(Math.sin(t * 6 + i) * 1.5);
+        const tipH = 5 + Math.round(Math.abs(Math.sin(t * 5 + i * 1.7)) * 5);
+        C.rect(ctx, tipX, baseY - Math.round(22 * grow) - tipH, 2, tipH, "rgba(255, 190, 96, 0.9)");
+        C.rect(ctx, tipX, baseY - Math.round(22 * grow) - tipH, 1, 2, "rgba(255, 236, 170, 0.9)");
+      }
+    }
+
+    // sparks — more of them when the fire is strong
+    const sparkCount = fireLevel === 1 ? 2 : fireLevel === 2 ? 5 : 10;
+    for (let i = 0; i < sparkCount; i++) {
       const ph = (t * (0.3 + i * 0.05) + i * 0.17) % 1;
-      const sx = x + 29 + Math.sin(t * 2 + i) * 10;
-      const sy = y + 84 - ph * 40;
+      const sx = x + 29 + Math.sin(t * 2 + i) * 10 + (i % 3) * 2;
+      const sy = y + 84 - ph * (40 + (fireLevel - 2) * 8);
       ctx.globalAlpha = Math.max(0, 0.8 - ph);
-      C.rect(ctx, sx, sy, 1, 1, "#ffd98a");
+      C.rect(ctx, sx, sy, 1, 1, fireLevel >= 3 ? "#ffd98a" : "#ffcf7a");
       ctx.globalAlpha = 1;
     }
 
@@ -1899,11 +1976,19 @@
     C.rect(ctx, x - 7, y + 106, w + 14, 4, "#5f5148");
     C.rect(ctx, x - 5, y + 101, w + 10, 1, alpha("#efe2d2", 0.25));
 
-    // firewood
-    C.rect(ctx, 358, 182, 22, 5, "#5c3d2d");
-    C.rect(ctx, 361, 177, 18, 5, "#6d4a35");
+    // firewood pile shrinks as more wood is added to the fire
+    const woodLeft = fireLevel === 1 ? 4 : fireLevel === 2 ? 3 : 1;
+    if (woodLeft >= 3) {
+      C.rect(ctx, 361, 177, 18, 5, "#6d4a35");
+      C.rect(ctx, 362, 179, 2, 2, alpha("#b78a62", 0.4));
+    }
+    if (woodLeft >= 2) {
+      C.rect(ctx, 358, 182, 22, 5, "#5c3d2d");
+    }
     C.rect(ctx, 355, 187, 25, 4, "#4a3125");
-    C.rect(ctx, 362, 179, 2, 2, alpha("#b78a62", 0.4));
+    if (woodLeft === 1) {
+      C.rect(ctx, 363, 183, 10, 3, "#6d4a35");
+    }
   }
 
   function drawChair(ctx, p, key, st, t) {
