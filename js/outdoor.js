@@ -22,7 +22,8 @@
     { x: 218, y: 282, w: 68, h: 24 },      // garden bench
     { x: 574, y: 136, w: 20, h: 54 },      // tree trunk
     { x: 188, y: 207, w: 28, h: 37 },      // mailbox
-    { x: 295, y: 196, w: 38, h: 40 }       // stone well
+    { x: 295, y: 196, w: 38, h: 40 },      // stone well
+    { x: 100, y: 274, w: 122, h: 72 }      // little garden gate
   ];
 
   const LAYOUT = {
@@ -60,6 +61,11 @@
       interact: { x: 314, y: 244 },
       hover: { x: 314, y: 190 },
       hit: { x: 286, y: 172, w: 56, h: 68 }
+    },
+    gate: {
+      interact: { x: 160, y: 268 },
+      hover: { x: 160, y: 262 },
+      hit: { x: 100, y: 274, w: 122, h: 72 }
     }
   };
 
@@ -495,12 +501,170 @@
     const picket = "#cdb894";
     const picketDark = "#ad9673";
     for (let x = 14; x < W; x += 24) {
+      // leave a gap for the little garden gate
+      if (x + 11 > 102 && x < 220) continue;
       C.rect(ctx, x, 350, 11, 13, picket);
       C.poly(ctx, [[x, 350], [x + 5, 345], [x + 11, 350]], picket);
       C.rect(ctx, x, 350, 11, 2, "#ead8b5");
     }
     C.rect(ctx, 0, 352, W, 3, picketDark);
     C.rect(ctx, 0, 357, W, 2, alpha("#5b3d2d", 0.35));
+  }
+
+  /* ------------------------------------------------------------------ *
+   * little garden gate (bottom of the yard, end of the stone path)
+   * ------------------------------------------------------------------ */
+
+  function drawGateHeart(ctx, x, y, scale, color) {
+    const s = scale || 1;
+    const pattern = [[1, 0, 1], [1, 1, 1], [0, 1, 0]];
+    for (let row = 0; row < 3; row++) {
+      for (let col = 0; col < 3; col++) {
+        if (pattern[row][col]) C.rect(ctx, x + col * s, y + row * s, s, s, color);
+      }
+    }
+  }
+
+  function drawGardenGate(ctx, p, st, t) {
+    const season = st.snapshot.seasonKey;
+    const cx = 160;
+    const sway = Math.sin(t * 0.9) * 0.8;
+    const night = st.snapshot.phase.lamp > 0.25;
+
+    // soft ground shadow
+    C.ellipse(ctx, cx, 352, 60, 6, "rgba(38, 28, 19, 0.2)");
+
+    // two posts
+    const postL = 106;
+    const postR = 205;
+    const pw = 9;
+    [postL, postR].forEach(function (px) {
+      C.rect(ctx, px, 288, pw, 64, "#8c6248");
+      C.rect(ctx, px + 1, 290, 2, 58, "#a97b58");
+      C.rect(ctx, px + pw - 2, 290, 2, 58, "#6f4c37");
+      C.rect(ctx, px - 2, 348, pw + 4, 5, "#7a563f");
+    });
+    // post caps
+    C.poly(ctx, [[postL - 2, 289], [postL + 4.5, 279], [postL + pw + 2, 289]], "#b98560");
+    C.poly(ctx, [[postR - 2, 289], [postR + 4.5, 279], [postR + pw + 2, 289]], "#b98560");
+    C.rect(ctx, postL - 2, 288, pw + 4, 2, "#6f4c37");
+    C.rect(ctx, postR - 2, 288, pw + 4, 2, "#6f4c37");
+
+    // beam across the top
+    C.rect(ctx, 100, 274, 120, 9, "#9b6c4b");
+    C.rect(ctx, 100, 274, 120, 2, "#c08f64");
+    C.rect(ctx, 100, 281, 120, 2, "#77503a");
+    C.rect(ctx, 98, 272, 4, 13, "#855b42");
+    C.rect(ctx, 218, 272, 4, 13, "#855b42");
+
+    // a little carved heart in the middle of the beam
+    drawGateHeart(ctx, cx - 3, 275, 2, "#f3c7c8");
+
+    // a little hanging lantern on the left post
+    C.rect(ctx, 102, 296, 9, 1, "#6d4b37");
+    C.rect(ctx, 104, 297, 1, 5, "#6d4b37");
+    C.panel(ctx, 101, 302, 7, 9, night ? "#ffd98f" : "#d8bd8f", 2);
+    C.rect(ctx, 101, 302, 7, 1, "#6d4b37");
+    C.rect(ctx, 101, 310, 7, 1, "#6d4b37");
+    C.rect(ctx, 104, 303, 1, 6, night ? "#fff1c2" : "#e9d6b4");
+
+    // two gate leaves with planks, rails, braces, carved hearts and knobs
+    const leafTop = 294;
+    const leafBottom = 349;
+    const leafH = leafBottom - leafTop;
+    function gateLeaf(x, w, knobX) {
+      C.rect(ctx, x, leafTop, w, leafH, "#a97752");
+      for (let gx = x + 8; gx < x + w - 2; gx += 8) C.rect(ctx, gx, leafTop + 2, 1, leafH - 4, "#8a5f43");
+      C.rect(ctx, x, leafTop, w, 5, "#bb8a62");
+      C.rect(ctx, x, leafTop, w, 1, "#d3a67b");
+      C.rect(ctx, x, leafBottom - 6, w, 6, "#8f6447");
+      C.rect(ctx, x, leafBottom - 6, w, 1, "#a97b58");
+      C.line(ctx, x + 3, leafBottom - 8, x + w - 4, leafTop + 7, "#93684a");
+      C.line(ctx, x + 4, leafBottom - 8, x + w - 3, leafTop + 7, "#a97b52");
+      drawGateHeart(ctx, x + Math.round(w / 2) - 3, leafTop + 20, 2, "#f0d6b4");
+      C.circle(ctx, knobX, leafTop + 31, 2, "#f2d48a");
+      C.rect(ctx, knobX - 1, leafTop + 29, 1, 1, "#fff3c8");
+      // hinges
+      C.rect(ctx, x, leafTop + 5, 3, 3, "#5f4432");
+      C.rect(ctx, x, leafBottom - 10, 3, 3, "#5f4432");
+    }
+    gateLeaf(116, 42, 152);
+    gateLeaf(162, 42, 168);
+
+    // ---- climbing vines and seasonal dressing ----
+    if (season === "winter") {
+      // bare twigs with snow caps and a few red berries
+      for (let i = 0; i < 6; i++) {
+        const lx = 110 + i * 19;
+        C.line(ctx, lx, 274, lx - 4, 268, "#6b5a48");
+        C.line(ctx, lx + 2, 274, lx + 6, 269, "#6b5a48");
+      }
+      for (let i = 0; i < 4; i++) {
+        const ly = 300 + i * 12;
+        C.line(ctx, postL + 3, ly, postL - 3, ly - 6, "#6b5a48");
+        C.line(ctx, postR + 6, ly, postR + 12, ly - 6, "#6b5a48");
+      }
+      C.rect(ctx, 100, 272, 120, 2, "#f4fbfe");
+      C.ellipse(ctx, 126, 271, 13, 2.5, "#f8fdff");
+      C.ellipse(ctx, 184, 271, 15, 2.5, "#f8fdff");
+      C.ellipse(ctx, postL + 4.5, 280, 6, 2.5, "#f4fbfe");
+      C.ellipse(ctx, postR + 4.5, 280, 6, 2.5, "#f4fbfe");
+      // berries
+      const berries = [[118, 272], [138, 270], [156, 272], [172, 270], [194, 272], [209, 300], [209, 328], [111, 318]];
+      for (let i = 0; i < berries.length; i++) {
+        C.circle(ctx, berries[i][0], berries[i][1], 2, "#c2493f");
+        C.rect(ctx, berries[i][0] - 1, berries[i][1] - 1, 1, 1, "#ef9b7e");
+      }
+    } else {
+      const leafColors = season === "autumn"
+        ? ["#d99a45", "#e8b659", "#c96f3c"]
+        : season === "summer"
+          ? ["#4f8a50", "#69a25f", "#7bb06a"]
+          : ["#86b06b", "#a6cb85", "#98bf77"];
+      function leafAt(x, y, color, flip) {
+        const d = flip ? -1 : 1;
+        C.ellipse(ctx, x + d * 3, y, 4, 2.4, color);
+        C.ellipse(ctx, x + d * 6, y - 3, 3, 2, color);
+      }
+      // vine along the beam
+      for (let i = 0; i < 8; i++) {
+        const lx = 104 + i * 15 + sway * 0.6;
+        const ly = 272 + (i % 2) * 3;
+        leafAt(lx, ly, leafColors[i % 3], i % 2 === 0);
+        leafAt(lx + 5, ly - 2, leafColors[(i + 1) % 3], i % 2 !== 0);
+      }
+      // vines up the posts
+      for (let i = 0; i < 6; i++) {
+        const ly = 298 + i * 10;
+        leafAt(postL + 4, ly, leafColors[i % 3], i % 2 === 0);
+        leafAt(postR + 5, ly + 3, leafColors[(i + 1) % 3], i % 2 !== 0);
+      }
+      // seasonal blossoms / fruit
+      const blooms = season === "spring"
+        ? ["#f4b7c8", "#fff3e4", "#f7d2dc"]
+        : season === "summer"
+          ? ["#e07182", "#f2b5bf", "#fff0d9"]
+          : ["#f2d27a", "#e3a33f", "#c96f3c"];
+      const spots = [[118, 270], [142, 272], [160, 269], [176, 271], [200, 270], [210, 312], [210, 336], [110, 304], [110, 332], [126, 273]];
+      for (let i = 0; i < spots.length; i++) {
+        const bx = spots[i][0] + Math.sin(t * 1.1 + i) * 0.6;
+        const by = spots[i][1];
+        if (season === "autumn") {
+          C.ellipse(ctx, bx, by, 3, 2, blooms[i % 3]);
+        } else {
+          C.circle(ctx, bx, by, 2.4, blooms[i % 3]);
+          C.circle(ctx, bx, by, 1, season === "spring" ? "#f2d57a" : "#ffe9a0");
+        }
+      }
+    }
+
+    // warm lantern glow at night
+    if (night) {
+      ctx.save();
+      ctx.globalCompositeOperation = "screen";
+      glow(ctx, 160, 304, 34, "rgba(255, 205, 130, 0.2)");
+      ctx.restore();
+    }
   }
 
   function drawPath(ctx, p) {
@@ -1051,6 +1215,7 @@
 
   function drawForeground(ctx, p, st, t) {
     drawBottomFence(ctx, p);
+    drawGardenGate(ctx, p, st, t);
     // taller grass tufts along the lower corners
     for (let i = 0; i < 22; i++) {
       const x = i < 11 ? 12 + i * 12 : 500 + (i - 11) * 11;

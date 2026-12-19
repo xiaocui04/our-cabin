@@ -1089,6 +1089,15 @@
     else if (key === "tree") line = treeLines[season];
     else if (key === "mailbox") line = "信箱里躺着一封还没寄出的信，收信人写着你的名字。";
     else if (key === "well") line = "井水清清凉凉的，井口映着一小块蓝天。";
+    else if (key === "gate") {
+      const gateLines = {
+        spring: "小院门爬上了新叶和小花，藤蔓在风里轻轻晃。",
+        summer: "小院门上绿藤缠绕，开满了粉白色的小花。",
+        autumn: "小院门的藤蔓染成了金黄，挂着小灯笼一样的果实。",
+        winter: "小院门落满了雪，挂着几颗红果，等着春天再发芽。"
+      };
+      line = gateLines[season] || "小院门上缠着绿藤，门楣上刻着一颗小小的心。";
+    }
     else line = "在院子里的长椅上坐一会儿，风里都是青草和泥土的味道。";
     showBubble(state.controlled, line, 4400);
     const ch = controlledChar();
@@ -1144,6 +1153,7 @@
     if (key === "tree") return "在树下待一会儿";
     if (key === "mailbox") return "看看信箱";
     if (key === "well") return "看看水井";
+    if (key === "gate") return "看看小院门";
     if (key === "window") return "看看窗外";
     if (key === "bookshelf") return "翻一翻书架";
     if (key === "sofa") return "在沙发上靠一会儿";
@@ -1171,6 +1181,7 @@
     if (key === "tree") return "院子里的大树 · 看看四季";
     if (key === "mailbox") return "小信箱 · 看看有没有信";
     if (key === "well") return "水井 · 打一桶井水";
+    if (key === "gate") return "小院门 · 藤蔓和小灯笼";
     if (key === "window") return "窗户 · 看看窗外";
     if (key === "bookshelf") return "书架 · 翻一翻书";
     if (key === "sofa") return "沙发 · 靠一会儿";
@@ -1194,7 +1205,7 @@
 
     const layoutMap = currentLayout();
     const keys = isOutside()
-      ? ["door", "field", "garden", "bench", "tree", "mailbox", "well"]
+      ? ["door", "field", "garden", "bench", "tree", "mailbox", "well", "gate"]
       : ["bed", "chairLeft", "chairRight", "envelope", "gift", "door", "window", "bookshelf", "sofa", "tea", "lamp"];
 
     keys.forEach(function (key) {
@@ -1265,7 +1276,7 @@
       goToPlace(isOutside() ? "inside" : "outdoor");
       return;
     }
-    if (key === "field" || key === "garden" || key === "bench" || key === "tree" || key === "mailbox" || key === "well") {
+    if (key === "field" || key === "garden" || key === "bench" || key === "tree" || key === "mailbox" || key === "well" || key === "gate") {
       outdoorFlavor(key);
       return;
     }
@@ -1561,7 +1572,7 @@
     const outside = isOutside();
     const layout = currentLayout();
     const order = outside
-      ? ["tree", "well", "mailbox", "bench", "garden", "field", "door"]
+      ? ["gate", "tree", "well", "mailbox", "bench", "garden", "field", "door"]
       : ["tea", "window", "bookshelf", "lamp", "sofa", "door", "gift", "envelope", "chairRight", "chairLeft", "bed"];
     for (let i = 0; i < order.length; i++) {
       const key = order[i];
