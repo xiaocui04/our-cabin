@@ -373,8 +373,11 @@
     const daysUntilBirthday = Math.round((birthdayUTC - todayUTC) / 86400000);
     const festivals = getFestivalsForDate(d);
     const todayFestivals = festivals.filter(function (festival) { return festival.isToday; });
+    const weather = window.CABIN_WEATHER ? window.CABIN_WEATHER.getWeather(d) : null;
     return {
       date: d,
+      weather: weather,
+      weatherKey: weather ? weather.key : "sunny",
       seasonKey,
       season,
       phase,

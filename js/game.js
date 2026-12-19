@@ -41,6 +41,9 @@
   const dayLabel = document.getElementById("dayLabel");
   const timeIcon = document.getElementById("timeIcon");
   const timeLabelEl = document.getElementById("timeLabel");
+  const weatherChip = document.getElementById("weatherChip");
+  const weatherIcon = document.getElementById("weatherIcon");
+  const weatherLabel = document.getElementById("weatherLabel");
   const seasonLineEl = document.getElementById("seasonLine");
   const birthdayCountdown = document.getElementById("birthdayCountdown");
   const birthdayCountdownText = document.getElementById("birthdayCountdownText");
@@ -448,7 +451,8 @@
       snap.dateLabel,
       snap.timeLabel,
       snap.phase.key,
-      snap.daysToNext
+      snap.daysToNext,
+      snap.weatherKey
     ].join("|");
 
     if (force || hudKey !== state.lastHudKey) {
@@ -474,6 +478,13 @@
     dayLabel.textContent = snap.dateLabel;
     timeIcon.textContent = snap.phase.icon;
     timeLabelEl.textContent = snap.timeLabel;
+    if (weatherChip && weatherIcon && weatherLabel && snap.weather) {
+      weatherIcon.textContent = snap.weather.icon;
+      weatherLabel.textContent = snap.weather.name;
+      weatherChip.title = "今天" + snap.weather.name + "：" + snap.weather.desc + " · 点开看看窗外";
+      weatherChip.setAttribute("aria-label", "今天" + snap.weather.name + "，点开看看窗外");
+      weatherChip.dataset.weather = snap.weather.key;
+    }
     const todayFestival = snap.todayFestivals && snap.todayFestivals[0];
     seasonLineEl.textContent = snap.isBirthday
       ? (todayFestival ? "今天是生日，也是" + todayFestival.name + "。" + todayFestival.note : "今天是生日。桌上有只属于你的蛋糕。")
@@ -1258,7 +1269,11 @@
       outdoorFlavor(key);
       return;
     }
-    if (key === "window" || key === "bookshelf" || key === "sofa" || key === "tea" || key === "lamp") {
+    if (key === "window") {
+      openWindowView();
+      return;
+    }
+    if (key === "bookshelf" || key === "sofa" || key === "tea" || key === "lamp") {
       indoorFlavor(key);
       return;
     }
@@ -1651,6 +1666,7 @@
     if (!state.modalOpen) return;
     state.modalOpen = false;
     state.modalKind = null;
+    window.cancelAnimationFrame(windowViewTimer);
     overlay.classList.remove("is-visible");
     const callback = modalOnClose;
     modalOnClose = null;
@@ -2175,6 +2191,42 @@
     ].join("");
   }
 
+  let windowViewTimer = 0;
+
+  function windowViewFrame(now) {
+    const viewCanvas = document.getElementById("windowViewCanvas");
+    if (!viewCanvas || !state.modalOpen || state.modalKind !== "window") return;
+    if (window.CABIN_WINDOWVIEW) window.CABIN_WINDOWVIEW.draw(viewCanvas, state, now, 0.016);
+    windowViewTimer = window.requestAnimationFrame(windowViewFrame);
+  }
+
+  function openWindowView() {
+    if (state.modalOpen) return;
+    const snap = state.snapshot;
+    const weather = snap.weather || { name: "晴天", icon: "☀️", key: "sunny" };
+    const line = window.CABIN_WINDOWVIEW ? window.CABIN_WINDOWVIEW.weatherLine(snap) : "";
+    const html = [
+      '<p class="modal-kicker">WINDOW · 窗外</p>',
+      '<h2 id="modalTitle">趴在窗台上看一会儿</h2>',
+      '<p class="modal-sub">窗外的天空和院子是同一片。看看今天的天气，也看看四季里的院子。</p>',
+      '<div class="window-view-frame">',
+      '<canvas id="windowViewCanvas" width="640" height="360" aria-label="窗外的院子风景"></canvas>',
+      '<div class="window-view-vignette" aria-hidden="true"></div>',
+      "</div>",
+      '<div class="window-view-meta">',
+      '<div class="window-view-weather"><span class="window-view-weather-icon" aria-hidden="true">' + esc(weather.icon) + "</span>",
+      "<div><strong>" + esc(weather.name) + "</strong><small>" + esc(snap.season.name) + " · " + esc(snap.phase.name) + "</small></div></div>",
+      '<div class="window-view-pills"><span>' + esc(snap.dateLabel) + "</span><span>" + esc(snap.timeLabel) + "</span><span>" + esc(snap.weather.desc || "") + "</span></div>",
+      "</div>",
+      '<p class="window-view-line">' + esc(line) + "</p>",
+      '<p class="real-note">窗外和院子共享同一份天气：每天的晴天、多云、阴天和下雨会随机出现，一整天不变。</p>',
+      '<div class="modal-actions"><button class="pixel-btn" type="button" data-close data-autofocus>从窗边回来</button></div>'
+    ].join("");
+    openModal("window", html);
+    window.cancelAnimationFrame(windowViewTimer);
+    windowViewTimer = window.requestAnimationFrame(windowViewFrame);
+  }
+
   function openDecor() {
     if (state.modalOpen) return;
     openModal("decor", buildDecorHtml());
@@ -2411,6 +2463,14 @@
   aboutBtn.addEventListener("click", openAbout);
   if (changelogBtn) changelogBtn.addEventListener("click", openChangelog);
   shareBtn.addEventListener("click", shareCabin);
+  if (weatherChip) weatherChip.addEventListener("click", function () {
+    if (state.modalOpen || state.cutscene || state.sleeping) return;
+    if (isOutside()) {
+      showToast("回屋后，在窗边看看今天的天空吧。", 2300);
+      return;
+    }
+    openWindowView();
+  });
   if (placeQuickBtn) {
     placeQuickBtn.addEventListener("click", function () {
       if (state.modalOpen || state.cutscene || state.sleeping) return;
@@ -2481,9 +2541,11 @@
   }
 
   let lastFrame = performance.now();
+  let lastWeatherClock = 0;
   function frame(now) {
     const dt = Math.min(0.06, Math.max(0, (now - lastFrame) / 1000));
     lastFrame = now;
+    if (window.CABIN_WEATHER) window.CABIN_WEATHER.state.clock = now / 1000;
     updateSnapshot(false);
     updateCharacters(dt);
     S.draw(ctx, state, now, dt);
@@ -2536,6 +2598,7 @@
       openFestivals: openFestivals,
       openChangelog: openChangelog,
       openDecor: openDecor,
+      openWindowView: openWindowView,
       goToPlace: goToPlace,
       openLetter: openLetter,
       openGift: openGift,

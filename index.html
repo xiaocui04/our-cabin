@@ -133,6 +133,10 @@
           <span class="chip-icon" id="timeIcon" aria-hidden="true">◒</span>
           <span id="timeLabel">18:20</span>
         </button>
+        <button class="chip weather-chip" id="weatherChip" type="button" title="今天的天气 · 点开看看窗外">
+          <span class="chip-icon" id="weatherIcon" aria-hidden="true">☀️</span>
+          <span id="weatherLabel">晴天</span>
+        </button>
         <button class="icon-btn" id="soundBtn" type="button" aria-label="开启背景音乐" title="背景音乐" aria-pressed="false">
           <span aria-hidden="true">♪</span>
         </button>
@@ -211,7 +215,7 @@
     </section>
 
     <footer class="page-footer">
-      <p><span class="footer-heart" aria-hidden="true">♥</span><span id="footerQuote">四季与现实同步，小屋的灯一直亮着。</span><span class="version-badge" id="versionBadge">v1.3</span></p>
+      <p><span class="footer-heart" aria-hidden="true">♥</span><span id="footerQuote">四季与现实同步，小屋的灯一直亮着。</span><span class="version-badge" id="versionBadge">v1.4</span></p>
       <div class="footer-links">
         <button class="text-btn" id="lockBtn" type="button">锁上小屋</button>
         <button class="text-btn" id="changelogBtn" type="button">更新日志</button>
@@ -233,10 +237,12 @@
   </noscript>
 
   <script src="js/data.js" defer></script>
+  <script src="js/weather.js" defer></script>
   <script src="js/changelog.js" defer></script>
   <script src="js/decor.js" defer></script>
   <script src="js/scene.js" defer></script>
   <script src="js/outdoor.js" defer></script>
+  <script src="js/windowview.js" defer></script>
   <script src="js/door.js" defer></script>
   <script src="js/game.js" defer></script>
 </body>

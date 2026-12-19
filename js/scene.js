@@ -397,6 +397,7 @@
     if (phase.key === "dusk") color = "rgba(255, 164, 102, 0.15)";
     if (phase.key === "evening") color = "rgba(255, 196, 119, 0.06)";
     if (phase.key === "night") color = "rgba(145, 177, 235, 0.055)";
+    if (st.snapshot.weather && st.snapshot.weather.dim > 0.15) color = "rgba(178, 194, 214, 0.055)";
 
     ctx.save();
     ctx.beginPath();
@@ -440,9 +441,10 @@
     ctx.rect(WIN.innerX, WIN.innerY, WIN.innerW, WIN.innerH);
     ctx.clip();
 
+    const skyInfo = windowSky(st);
     const sky = ctx.createLinearGradient(0, WIN.innerY, 0, WIN.innerY + WIN.innerH);
-    sky.addColorStop(0, phase.skyTop);
-    sky.addColorStop(0.68, phase.skyBottom);
+    sky.addColorStop(0, skyInfo.top);
+    sky.addColorStop(0.68, skyInfo.bottom);
     sky.addColorStop(1, p.outsideSkyBottom);
     ctx.fillStyle = sky;
     ctx.fillRect(WIN.innerX, WIN.innerY, WIN.innerW, WIN.innerH);
@@ -453,6 +455,7 @@
     drawWindowHills(ctx, p, st, t);
     drawWindowTree(ctx, p, st, t);
     drawWindowWeather(ctx, p, st, t);
+    drawWindowRain(ctx, st, t);
     drawFestivalWindowSky(ctx, p, st, t);
 
     // glass reflection
@@ -485,10 +488,24 @@
     drawCurtains(ctx, p, st, t);
   }
 
-  function drawStars(ctx, p, st, t) {
+  function windowSky(st) {
     const phase = st.snapshot.phase;
-    if (!phase.stars) return;
-    const count = phase.stars > 0.8 ? 18 : 10;
+    if (window.CABIN_WEATHER) return window.CABIN_WEATHER.skyFor(phase, st.snapshot.weather);
+    return { top: phase.skyTop, bottom: phase.skyBottom, sunVisible: true, stars: phase.stars };
+  }
+
+  function drawWindowRain(ctx, st, t) {
+    const weather = st.snapshot.weather;
+    if (!weather || !weather.rain) return;
+    if (window.CABIN_WEATHER) {
+      window.CABIN_WEATHER.rain(ctx, WIN.innerX, WIN.innerY, WIN.innerW, WIN.innerH, t, 16, 0.56);
+    }
+  }
+
+  function drawStars(ctx, p, st, t) {
+    const stars = windowSky(st).stars;
+    if (!stars) return;
+    const count = stars > 0.8 ? 18 : 10;
     for (let i = 0; i < count; i++) {
       const x = WIN.innerX + 5 + Math.floor(rand(i * 7 + 3) * (WIN.innerW - 10));
       const y = WIN.innerY + 4 + Math.floor(rand(i * 11 + 9) * 38);
@@ -522,10 +539,12 @@
       progress = Math.max(0, Math.min(1, elapsed / Math.max(1, nightLength)));
     }
 
+    const skyInfo = windowSky(st);
     const x = innerX + 15 + progress * (innerW - 30);
     const y = innerY + innerH - 18 - Math.sin(progress * Math.PI) * (innerH - 28);
 
     if (isSun) {
+      if (!skyInfo.sunVisible) return;
       ctx.save();
       ctx.globalAlpha = 0.22;
       C.circle(ctx, x, y, 13, phase.sun);
@@ -536,12 +555,13 @@
       C.rect(ctx, x - 4, y - 3, 3, 2, "rgba(255, 255, 235, 0.42)");
       ctx.restore();
     } else {
+      if (skyInfo.stars <= 0.05) return;
       ctx.save();
       ctx.globalAlpha = 0.18;
       C.circle(ctx, x, y, 12, "#dbe8ff");
       ctx.globalAlpha = 1;
       C.circle(ctx, x, y, 7, "#f1ebd1");
-      C.circle(ctx, x + 3, y - 2, 5, phase.skyTop);
+      C.circle(ctx, x + 3, y - 2, 5, skyInfo.top);
       C.rect(ctx, x - 3, y + 1, 2, 1, "rgba(132, 139, 165, 0.55)");
       C.rect(ctx, x + 1, y + 3, 1, 1, "rgba(132, 139, 165, 0.45)");
       ctx.restore();
@@ -550,15 +570,21 @@
 
   function drawWindowClouds(ctx, p, st, t) {
     const phase = st.snapshot.phase;
-    const tint = phase.key === "day" || phase.key === "dawn" ? "rgba(255, 250, 235, 0.46)" : "rgba(205, 209, 226, 0.18)";
+    const weather = st.snapshot.weather || { cloud: 0.16 };
+    const night = phase.key === "evening" || phase.key === "night";
+    const tint = night ? "rgba(190, 200, 222, 0.22)" : "rgba(255, 250, 235, 0.5)";
+    const count = Math.round(2 + weather.cloud * 5);
     const offset = (t * 0.8) % 160;
-    for (let i = 0; i < 2; i++) {
-      const cx = WIN.innerX + ((i * 92 + offset * (i ? 0.7 : 1)) % (WIN.innerW + 60)) - 30;
-      const cy = WIN.innerY + 17 + i * 13;
-      ctx.globalAlpha = i === 0 ? 0.9 : 0.6;
-      C.rect(ctx, cx, cy + 3, 22, 3, tint);
-      C.rect(ctx, cx + 4, cy, 8, 4, tint);
-      C.rect(ctx, cx + 12, cy + 1, 7, 3, tint);
+    for (let i = 0; i < count; i++) {
+      const layer = i % 3;
+      const cx = WIN.innerX + ((i * 61 + offset * (0.45 + layer * 0.35)) % (WIN.innerW + 70)) - 38;
+      const cy = WIN.innerY + 8 + (i % 4) * 11;
+      const dark = weather.cloud > 0.8;
+      ctx.globalAlpha = dark ? 0.8 : (layer === 0 ? 0.95 : 0.65);
+      const color = dark ? (night ? "rgba(120, 132, 158, 0.6)" : "rgba(188, 195, 205, 0.72)") : tint;
+      C.rect(ctx, cx, cy + 3, 24 + layer * 5, 3, color);
+      C.rect(ctx, cx + 5, cy, 9, 4, color);
+      C.rect(ctx, cx + 14, cy + 1, 8, 3, color);
       ctx.globalAlpha = 1;
     }
   }

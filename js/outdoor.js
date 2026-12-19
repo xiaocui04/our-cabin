@@ -143,20 +143,26 @@
     C.panel(ctx, x + 8 * scale, y - 8 * scale, 18 * scale, 9 * scale, color, 4 * scale);
   }
 
-  function drawSky(ctx, p, phase, t) {
+  function weatherSky(phase, weather) {
+    return window.CABIN_WEATHER ? window.CABIN_WEATHER.skyFor(phase, weather) : { top: phase.skyTop, bottom: phase.skyBottom, sunVisible: true, stars: phase.stars };
+  }
+
+  function drawSky(ctx, p, phase, t, weather) {
+    const w = weather || { key: "sunny", cloud: 0.16, rain: 0, dim: 0 };
+    const sky = weatherSky(phase, w);
     const g = ctx.createLinearGradient(0, 0, 0, 116);
-    g.addColorStop(0, phase.skyTop);
-    g.addColorStop(1, phase.skyBottom);
+    g.addColorStop(0, sky.top);
+    g.addColorStop(1, sky.bottom);
     ctx.fillStyle = g;
     ctx.fillRect(0, 0, W, 116);
 
     // stars
-    if (phase.stars > 0.02) {
+    if (sky.stars > 0.02) {
       for (let i = 0; i < 44; i++) {
         const sx = Math.floor(hash(i + 1) * W);
         const sy = Math.floor(hash(i + 41) * 76);
         const tw = 0.45 + 0.55 * Math.abs(Math.sin(t * (1.1 + hash(i + 9)) + i));
-        C.rect(ctx, sx, sy, i % 5 === 0 ? 2 : 1, i % 5 === 0 ? 2 : 1, "rgba(255, 244, 205, " + (phase.stars * tw * 0.85) + ")");
+        C.rect(ctx, sx, sy, i % 5 === 0 ? 2 : 1, i % 5 === 0 ? 2 : 1, "rgba(255, 244, 205, " + (sky.stars * tw * 0.85) + ")");
       }
     }
 
@@ -165,25 +171,38 @@
     const sx = 536;
     const sy = phase.key === "dusk" ? 62 : phase.key === "dawn" ? 58 : 42;
     if (!night) {
-      ctx.save();
-      ctx.globalCompositeOperation = "screen";
-      glow(ctx, sx, sy, 56, "rgba(255, 232, 167, 0.32)");
-      ctx.restore();
+      if (sky.sunVisible) {
+        ctx.save();
+        ctx.globalCompositeOperation = "screen";
+        glow(ctx, sx, sy, 56, "rgba(255, 232, 167, " + (0.32 * (1 - w.dim * 1.7)) + ")");
+        ctx.restore();
+        C.circle(ctx, sx, sy, 15, phase.sun);
+        C.circle(ctx, sx - 5, sy - 5, 4, "rgba(255, 248, 214, 0.5)");
+        C.circle(ctx, sx + 5, sy + 4, 2, "rgba(255, 255, 255, 0.3)");
+      }
+    } else if (sky.stars > 0.05) {
       C.circle(ctx, sx, sy, 15, phase.sun);
-      C.circle(ctx, sx - 5, sy - 5, 4, "rgba(255, 248, 214, 0.5)");
-      C.circle(ctx, sx + 5, sy + 4, 2, "rgba(255, 255, 255, 0.3)");
-    } else {
-      C.circle(ctx, sx, sy, 15, phase.sun);
-      C.circle(ctx, sx + 7, sy - 4, 13, phase.skyTop);
+      C.circle(ctx, sx + 7, sy - 4, 13, sky.top);
       C.circle(ctx, sx - 6, sy - 5, 2, "rgba(255, 248, 214, 0.45)");
     }
 
-    // slow clouds
-    const cloudColor = night ? "rgba(201, 210, 233, 0.22)" : "rgba(255, 251, 238, 0.58)";
-    for (let i = 0; i < 4; i++) {
-      const cx = ((hash(i + 23) * (W + 160) + t * (1.6 + i * 0.35)) % (W + 160)) - 80;
-      const cy = 24 + i * 13 + hash(i + 4) * 12;
-      drawCloud(ctx, cx, cy, 0.8 + hash(i + 17) * 0.7, cloudColor);
+    // drifting clouds; thicker and darker as the weather gets cloudier
+    const cloudCount = Math.round(3 + w.cloud * 9);
+    for (let i = 0; i < cloudCount; i++) {
+      const layer = i % 3;
+      const speed = 1.4 + layer * 0.7 + hash(i + 9) * 0.8;
+      const cx = ((hash(i + 23) * (W + 200) + t * speed) % (W + 200)) - 100;
+      const cy = 16 + (i % 4) * 13 + hash(i + 4) * 12;
+      const scale = (0.75 + hash(i + 17) * 0.85) * (0.9 + w.cloud * 0.55);
+      let cloudColor;
+      if (w.cloud > 0.8) {
+        cloudColor = night ? "rgba(108, 121, 150, 0.62)" : "rgba(178, 187, 201, 0.78)";
+      } else if (w.cloud > 0.35) {
+        cloudColor = night ? "rgba(186, 198, 225, 0.28)" : "rgba(252, 250, 240, 0.68)";
+      } else {
+        cloudColor = night ? "rgba(201, 210, 233, 0.22)" : "rgba(255, 251, 238, 0.58)";
+      }
+      drawCloud(ctx, cx, cy, scale, cloudColor);
     }
   }
 
@@ -1078,7 +1097,7 @@
     const lamp = phase.lamp || 0;
 
     // window and porch light pools when it gets dark
-    if (lamp > 0.06) {
+    if (!st.noHouse && lamp > 0.06) {
       ctx.save();
       ctx.globalCompositeOperation = "screen";
       glow(ctx, 92, 109, 64, "rgba(255, 207, 128, " + (0.28 * lamp) + ")");
@@ -1089,6 +1108,23 @@
     }
 
     drawSeasonBits(ctx, p, st, t);
+
+    // Weather overlay: cloudy days dim the light, rainy days add a cool tint.
+    const weather = st.snapshot.weather;
+    if (weather) {
+      if (weather.dim > 0.02) {
+        ctx.save();
+        ctx.fillStyle = weather.rain > 0.5 ? "rgba(86, 105, 128, " + (weather.dim * 0.42) + ")" : "rgba(150, 160, 176, " + (weather.dim * 0.34) + ")";
+        ctx.fillRect(0, 0, W, H);
+        ctx.restore();
+      }
+      if (weather.rain) {
+        if (window.CABIN_WEATHER) {
+          window.CABIN_WEATHER.rain(ctx, 0, 0, W, H, t, 70, 0.44);
+          window.CABIN_WEATHER.splashes(ctx, 20, 200, W - 40, H - 210, t, 26, "rgba(218, 235, 246, 0.45)");
+        }
+      }
+    }
 
     if (phase.ambient && phase.ambient !== "rgba(255, 255, 255, 0)") {
       ctx.save();
@@ -1115,10 +1151,10 @@
     ctx.imageSmoothingEnabled = false;
     ctx.clearRect(0, 0, W, H);
 
-    drawSky(ctx, p, phase, t);
+    drawSky(ctx, p, phase, t, st.snapshot.weather);
     drawHills(ctx, p);
     drawGround(ctx, p);
-    drawHouse(ctx, p, phase, t);
+    if (!st.noHouse) drawHouse(ctx, p, phase, t);
     drawFence(ctx, p);
     drawPath(ctx, p);
     drawFlowerBed(ctx, p, st, t);
@@ -1149,8 +1185,10 @@
 
     drawForeground(ctx, p, st, t);
     drawAtmosphere(ctx, p, st, t);
-    S.drawParticles(ctx);
-    S.drawHoverAndMarker(ctx, st, t);
+    if (!st.noParticles) {
+      S.drawParticles(ctx);
+      S.drawHoverAndMarker(ctx, st, t);
+    }
   }
 
   window.CABIN_OUTDOOR = {
