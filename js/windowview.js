@@ -42,7 +42,14 @@
 
     ctx.imageSmoothingEnabled = false;
     ctx.clearRect(0, 0, canvas.width, canvas.height);
+    // From inside looking out, left and right are the opposite of the
+    // outside-facing yard view, so mirror the whole scene horizontally.
+    // That puts the tree back on the left and the little gate on the right.
+    ctx.save();
+    ctx.translate(canvas.width, 0);
+    ctx.scale(-1, 1);
     ctx.drawImage(buffer, VIEW.x, VIEW.y, VIEW.w, VIEW.h, 0, 0, canvas.width, canvas.height);
+    ctx.restore();
     // a little condensation and a few raindrops on the glass when it rains
     const weather = st.snapshot.weather;
     if (weather && weather.rain) {

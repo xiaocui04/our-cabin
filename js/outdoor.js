@@ -13,17 +13,19 @@
   const H = 360;
   const S = window.CABIN_SCENE;
 
+  const GATE_SHIFT = 56;
+
   const bounds = { left: 24, right: 616, top: 122, bottom: 346 };
 
   const SOLIDS = [
     { x: 36, y: 0, w: 252, h: 186 },       // house facade
     { x: 38, y: 254, w: 150, h: 82 },      // flower bed
     { x: 340, y: 200, w: 260, h: 126 },    // vegetable field
-    { x: 218, y: 282, w: 68, h: 24 },      // garden bench
+    { x: 274, y: 282, w: 68, h: 24 },      // garden bench (moved right to make room for the gate)
     { x: 574, y: 136, w: 20, h: 54 },      // tree trunk
     { x: 188, y: 207, w: 28, h: 37 },      // mailbox
     { x: 295, y: 196, w: 38, h: 40 },      // stone well
-    { x: 100, y: 274, w: 122, h: 72 }      // little garden gate
+    { x: 156, y: 274, w: 122, h: 72 }      // little garden gate (nudged right of the flower bed)
   ];
 
   const LAYOUT = {
@@ -43,9 +45,9 @@
       hit: { x: 38, y: 254, w: 150, h: 82 }
     },
     bench: {
-      interact: { x: 250, y: 276 },
-      hover: { x: 250, y: 284 },
-      hit: { x: 218, y: 270, w: 68, h: 38 }
+      interact: { x: 306, y: 276 },
+      hover: { x: 306, y: 284 },
+      hit: { x: 274, y: 270, w: 68, h: 38 }
     },
     tree: {
       interact: { x: 552, y: 188 },
@@ -63,9 +65,9 @@
       hit: { x: 286, y: 172, w: 56, h: 68 }
     },
     gate: {
-      interact: { x: 160, y: 268 },
-      hover: { x: 160, y: 262 },
-      hit: { x: 100, y: 274, w: 122, h: 72 }
+      interact: { x: 216, y: 268 },
+      hover: { x: 216, y: 262 },
+      hit: { x: 156, y: 274, w: 122, h: 72 }
     }
   };
 
@@ -502,7 +504,7 @@
     const picketDark = "#ad9673";
     for (let x = 14; x < W; x += 24) {
       // leave a gap for the little garden gate
-      if (x + 11 > 102 && x < 220) continue;
+      if (x + 11 > 102 + GATE_SHIFT && x < 222 + GATE_SHIFT) continue;
       C.rect(ctx, x, 350, 11, 13, picket);
       C.poly(ctx, [[x, 350], [x + 5, 345], [x + 11, 350]], picket);
       C.rect(ctx, x, 350, 11, 2, "#ead8b5");
@@ -526,6 +528,10 @@
   }
 
   function drawGardenGate(ctx, p, st, t) {
+    // The whole gate (and its lantern, vines, snow and glow) is drawn in local
+    // coordinates and shifted right so it no longer overlaps the flower bed.
+    ctx.save();
+    ctx.translate(GATE_SHIFT, 0);
     const season = st.snapshot.seasonKey;
     const cx = 160;
     const sway = Math.sin(t * 0.9) * 0.8;
@@ -665,6 +671,7 @@
       glow(ctx, 160, 304, 34, "rgba(255, 205, 130, 0.2)");
       ctx.restore();
     }
+    ctx.restore();
   }
 
   function drawPath(ctx, p) {
@@ -681,6 +688,15 @@
     for (let i = 0; i < branch.length; i++) {
       const x = branch[i][0];
       const y = branch[i][1];
+      C.ellipse(ctx, x + 1, y + 2, 11, 4, "rgba(38, 30, 20, 0.13)");
+      C.panel(ctx, x - 10, y - 2, 20, 6, "#c9b99f", 3);
+      C.rect(ctx, x - 7, y - 2, 8, 1, "rgba(255, 246, 222, 0.3)");
+    }
+    // short spur from the branch path down to the garden gate
+    const spur = [[204, 258], [213, 267]];
+    for (let i = 0; i < spur.length; i++) {
+      const x = spur[i][0];
+      const y = spur[i][1];
       C.ellipse(ctx, x + 1, y + 2, 11, 4, "rgba(38, 30, 20, 0.13)");
       C.panel(ctx, x - 10, y - 2, 20, 6, "#c9b99f", 3);
       C.rect(ctx, x - 7, y - 2, 8, 1, "rgba(255, 246, 222, 0.3)");
@@ -895,13 +911,13 @@
       C.ellipse(ctx, 150, 313, 7, 2, "#f6fcff");
     }
 
-    // little heart plant marker
-    C.rect(ctx, 182, 322, 3, 15, "#79563f");
-    C.rect(ctx, 176, 315, 15, 10, "#dfc79f");
-    C.rect(ctx, 181, 318, 2, 2, p.accent);
-    C.rect(ctx, 184, 318, 2, 2, p.accent);
-    C.rect(ctx, 182, 320, 3, 2, p.accent);
-    C.rect(ctx, 183, 322, 1, 1, p.accent);
+    // little heart plant marker (kept on the left, clear of the gate)
+    C.rect(ctx, 56, 322, 3, 15, "#79563f");
+    C.rect(ctx, 50, 315, 15, 10, "#dfc79f");
+    C.rect(ctx, 55, 318, 2, 2, p.accent);
+    C.rect(ctx, 58, 318, 2, 2, p.accent);
+    C.rect(ctx, 56, 320, 3, 2, p.accent);
+    C.rect(ctx, 57, 322, 1, 1, p.accent);
   }
 
   function drawField(ctx, p, st, t) {
@@ -1145,6 +1161,8 @@
   }
 
   function drawBench(ctx, p, st, t) {
+    ctx.save();
+    ctx.translate(GATE_SHIFT, 0);
     C.ellipse(ctx, 252, 306, 39, 5, "rgba(38, 28, 19, 0.18)");
     // legs
     C.rect(ctx, 226, 289, 4, 18, "#674638");
@@ -1163,6 +1181,7 @@
     C.rect(ctx, 245, 286, 2, 2, p.accent);
     C.rect(ctx, 248, 286, 2, 2, p.accent);
     C.rect(ctx, 246, 288, 3, 2, p.accent);
+    ctx.restore();
   }
 
   function drawMailbox(ctx, p, st, t) {
