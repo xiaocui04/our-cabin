@@ -548,7 +548,8 @@
     candlesBlown: false,
     candlesYear: 0,
     cakeOpenedYear: 0,
-    sound: false
+    sound: false,
+    decor: { rug: "season", wallpaper: "season" }
   };
 
   const DOOR = {

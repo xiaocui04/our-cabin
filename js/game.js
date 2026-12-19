@@ -7,6 +7,7 @@
 (function () {
   "use strict";
 
+  const DECOR = window.CABIN_DECOR;
   const D = window.CABIN_DATA;
   const S = window.CABIN_SCENE;
   const O = window.CABIN_OUTDOOR;
@@ -86,6 +87,7 @@
     data.giftOpened = Boolean(saved.giftOpened);
     data.candlesBlown = Boolean(saved.candlesBlown);
     data.sound = Boolean(saved.sound);
+    data.decor = DECOR.normalize(saved.decor);
     return { data, hadSaved: true };
   }
 
@@ -1064,13 +1066,62 @@
       autumn: "秋天的花圃是菊花的舞台，还有大丽花、一串红和鸡冠花。",
       winter: "雪里的腊梅开了小黄花，南天竹挂着红果，花圃在静静等春。"
     };
-    const line = key === "field" ? fieldLines[season]
-      : key === "garden" ? gardenLines[season]
-      : "在院子里的长椅上坐一会儿，风里都是青草和泥土的味道。";
+    const treeLines = {
+      spring: "新芽和花落在树梢上，风一吹，像下了一场春天的小雪。",
+      summer: "树荫底下很凉快，风一吹，叶子沙沙地响，花也轻轻摇。",
+      autumn: "树叶黄了，落了一地金黄，像给院子铺了一小块毯子。",
+      winter: "树枝上挂着雪，几颗红果在风里轻轻晃呀晃。"
+    };
+    let line;
+    if (key === "field") line = fieldLines[season];
+    else if (key === "garden") line = gardenLines[season];
+    else if (key === "tree") line = treeLines[season];
+    else if (key === "mailbox") line = "信箱里躺着一封还没寄出的信，收信人写着你的名字。";
+    else if (key === "well") line = "井水清清凉凉的，井口映着一小块蓝天。";
+    else line = "在院子里的长椅上坐一会儿，风里都是青草和泥土的味道。";
     showBubble(state.controlled, line, 4400);
     const ch = controlledChar();
     if (ch) ch.hop = 1.8;
     if (ch) S.burstHearts(ch.x, ch.y - 30, 4);
+    audio.sfx("talk");
+  }
+
+  function indoorFlavor(key) {
+    let line;
+    if (key === "window") {
+      const windowLines = {
+        spring: "窗外的花开了，风把春天吹进屋里来了。",
+        summer: "窗外的树叶绿得发亮，蝉声一阵一阵的。",
+        autumn: "窗外有金黄的落叶，风里带着一点凉意。",
+        winter: "窗外飘着雪，屋里暖烘烘的，玻璃上起了薄雾。"
+      };
+      line = windowLines[state.snapshot.seasonKey] || "窗外的风正轻轻吹着。";
+    } else if (key === "bookshelf") {
+      line = pick([
+        "书架上有本翻到一半的书，扉页上写着你的名字。",
+        "随手抽出一本旧书，里面夹着一片干了的枫叶。",
+        "书脊上落着一点阳光，像有人刚刚翻过。"
+      ]);
+    } else if (key === "sofa") {
+      line = pick([
+        "在沙发上靠一会儿，软软的，像把一整天的疲惫都放下了。",
+        "沙发上还留着晒过太阳的味道。"
+      ]);
+    } else if (key === "tea") {
+      line = pick([
+        "茶壶里温着热茶，倒一杯，慢慢喝。",
+        "热茶冒着白气，手心也暖起来了。"
+      ]);
+    } else {
+      line = pick([
+        "落地灯亮着暖黄的光，把阅读角照成一小块黄昏。",
+        "灯下的书页是暖的，连时间都慢了下来。"
+      ]);
+    }
+    showBubble(state.controlled, line, 4200);
+    const ch = controlledChar();
+    if (ch) ch.hop = 1.5;
+    if (ch) S.burstHearts(ch.x, ch.y - 30, 3);
     audio.sfx("talk");
   }
 
@@ -1079,6 +1130,14 @@
     if (key === "field") return "看看菜地";
     if (key === "garden") return "看看花圃";
     if (key === "bench") return "在院子里歇一会儿";
+    if (key === "tree") return "在树下待一会儿";
+    if (key === "mailbox") return "看看信箱";
+    if (key === "well") return "看看水井";
+    if (key === "window") return "看看窗外";
+    if (key === "bookshelf") return "翻一翻书架";
+    if (key === "sofa") return "在沙发上靠一会儿";
+    if (key === "tea") return "倒一杯热茶";
+    if (key === "lamp") return "看看落地灯";
     if (key === "bed") return "躺下休息";
     if (key === "chairLeft" || key === "chairRight") return "坐下休息";
     if (key === "envelope") return state.data.letterRead ? "再读一遍那封信" : "读桌上的信";
@@ -1098,6 +1157,14 @@
     if (key === "field") return "菜地 · 看看今年种了什么";
     if (key === "garden") return "花圃 · 看看花";
     if (key === "bench") return "院子里的小长椅";
+    if (key === "tree") return "院子里的大树 · 看看四季";
+    if (key === "mailbox") return "小信箱 · 看看有没有信";
+    if (key === "well") return "水井 · 打一桶井水";
+    if (key === "window") return "窗户 · 看看窗外";
+    if (key === "bookshelf") return "书架 · 翻一翻书";
+    if (key === "sofa") return "沙发 · 靠一会儿";
+    if (key === "tea") return "茶桌 · 倒杯热茶";
+    if (key === "lamp") return "落地灯 · 暖黄的光";
     if (key === "gift") {
       return state.snapshot.isBirthday ? "生日蛋糕 · 吹蜡烛许愿" : "生日礼物 · 拆开看看";
     }
@@ -1116,8 +1183,8 @@
 
     const layoutMap = currentLayout();
     const keys = isOutside()
-      ? ["door", "field", "garden", "bench"]
-      : ["bed", "chairLeft", "chairRight", "envelope", "gift", "door"];
+      ? ["door", "field", "garden", "bench", "tree", "mailbox", "well"]
+      : ["bed", "chairLeft", "chairRight", "envelope", "gift", "door", "window", "bookshelf", "sofa", "tea", "lamp"];
 
     keys.forEach(function (key) {
       const layout = layoutMap[key];
@@ -1187,8 +1254,12 @@
       goToPlace(isOutside() ? "inside" : "outdoor");
       return;
     }
-    if (key === "field" || key === "garden" || key === "bench") {
+    if (key === "field" || key === "garden" || key === "bench" || key === "tree" || key === "mailbox" || key === "well") {
       outdoorFlavor(key);
+      return;
+    }
+    if (key === "window" || key === "bookshelf" || key === "sofa" || key === "tea" || key === "lamp") {
+      indoorFlavor(key);
       return;
     }
     if (key === "bed") {
@@ -1475,8 +1546,8 @@
     const outside = isOutside();
     const layout = currentLayout();
     const order = outside
-      ? ["bench", "garden", "field", "door"]
-      : ["door", "gift", "envelope", "chairRight", "chairLeft", "bed"];
+      ? ["tree", "well", "mailbox", "bench", "garden", "field", "door"]
+      : ["tea", "window", "bookshelf", "lamp", "sofa", "door", "gift", "envelope", "chairRight", "chairLeft", "bed"];
     for (let i = 0; i < order.length; i++) {
       const key = order[i];
       const hit = layout[key] && layout[key].hit;
@@ -1603,7 +1674,9 @@
     if (closer) {
       event.preventDefault();
       closeModal();
+      return;
     }
+    if (event.target.closest("[data-decor-kind]")) onDecorChoice(event);
   });
 
   /* ------------------------------------------------------------------ *
@@ -2071,6 +2144,61 @@
     }
   }
 
+  function buildDecorHtml() {
+    const selected = DECOR.normalize(state.data.decor);
+    function options(list, kind) {
+      return list.map(function (item) {
+        const active = item.id === selected[kind];
+        const swatch = item.swatch.map(function (color) {
+          return '<i style="background:' + esc(color) + '"></i>';
+        }).join("");
+        return '<button class="decor-option' + (active ? " is-active" : "") + '" type="button" data-decor-kind="' + kind + '" data-decor-id="' + esc(item.id) + '" aria-pressed="' + (active ? "true" : "false") + '">' +
+          '<span class="decor-swatch" aria-hidden="true">' + swatch + "</span>" +
+          '<span class="decor-name">' + esc(item.name) + "</span>" +
+          '<span class="decor-desc">' + (active ? "正在使用" : esc(item.desc)) + "</span>" +
+          "</button>";
+      }).join("");
+    }
+    return [
+      '<p class="modal-kicker">DECOR · 小屋装修</p>',
+      '<h2 id="modalTitle">给小屋换个颜色</h2>',
+      '<p class="modal-sub">点一下就会立刻换好，选择会保存在这台设备上。四季、昼夜和节日装饰会继续变化。</p>',
+      '<section class="decor-section" aria-label="地毯颜色">',
+      '<div class="decor-section-head"><h3>地毯</h3><span>主地毯、阅读地毯和茶歇地毯一起换色</span></div>',
+      '<div class="decor-options">' + options(DECOR.RUGS, "rug") + "</div>",
+      "</section>",
+      '<section class="decor-section" aria-label="墙纸颜色">',
+      '<div class="decor-section-head"><h3>墙纸</h3><span>墙面的底色、条纹和小枝叶图案一起换色</span></div>',
+      '<div class="decor-options">' + options(DECOR.WALLS, "wallpaper") + "</div>",
+      "</section>",
+      '<div class="modal-actions"><button class="pixel-btn" type="button" data-close data-autofocus>回到小屋</button></div>'
+    ].join("");
+  }
+
+  function openDecor() {
+    if (state.modalOpen) return;
+    openModal("decor", buildDecorHtml());
+  }
+
+  function onDecorChoice(event) {
+    const button = event.target && event.target.closest ? event.target.closest("[data-decor-kind]") : null;
+    if (!button) return;
+    const kind = button.getAttribute("data-decor-kind");
+    const id = button.getAttribute("data-decor-id");
+    const selected = DECOR.normalize(state.data.decor);
+    if (kind === "rug") selected.rug = id;
+    else if (kind === "wallpaper") selected.wallpaper = id;
+    else return;
+    state.data.decor = DECOR.normalize(selected);
+    saveData();
+    const scroll = modal.scrollTop;
+    modalContent.innerHTML = buildDecorHtml();
+    modal.scrollTop = scroll;
+    const next = modalContent.querySelector('[data-decor-kind="' + kind + '"][aria-pressed="true"]');
+    if (next) next.focus({ preventScroll: true });
+    audio.sfx("toggle");
+  }
+
   function openChangelog() {
     if (state.modalOpen) return;
     const log = window.CABIN_CHANGELOG || { current: "1.1", releases: [] };
@@ -2304,6 +2432,7 @@
       if (action === "gift") requestApproach("gift");
       if (action === "festivals") openFestivals();
       if (action === "calendar") openCalendar();
+      if (action === "decor") openDecor();
     });
   });
 
@@ -2406,6 +2535,7 @@
       openCalendar: openCalendar,
       openFestivals: openFestivals,
       openChangelog: openChangelog,
+      openDecor: openDecor,
       goToPlace: goToPlace,
       openLetter: openLetter,
       openGift: openGift,

@@ -20,7 +20,9 @@
     { x: 38, y: 254, w: 150, h: 82 },      // flower bed
     { x: 340, y: 200, w: 260, h: 126 },    // vegetable field
     { x: 218, y: 282, w: 68, h: 24 },      // garden bench
-    { x: 574, y: 136, w: 20, h: 54 }       // tree trunk
+    { x: 574, y: 136, w: 20, h: 54 },      // tree trunk
+    { x: 188, y: 207, w: 28, h: 37 },      // mailbox
+    { x: 295, y: 196, w: 38, h: 40 }       // stone well
   ];
 
   const LAYOUT = {
@@ -43,6 +45,21 @@
       interact: { x: 250, y: 276 },
       hover: { x: 250, y: 284 },
       hit: { x: 218, y: 270, w: 68, h: 38 }
+    },
+    tree: {
+      interact: { x: 552, y: 188 },
+      hover: { x: 562, y: 118 },
+      hit: { x: 532, y: 68, w: 100, h: 128 }
+    },
+    mailbox: {
+      interact: { x: 204, y: 250 },
+      hover: { x: 204, y: 220 },
+      hit: { x: 188, y: 207, w: 28, h: 38 }
+    },
+    well: {
+      interact: { x: 314, y: 244 },
+      hover: { x: 314, y: 190 },
+      hit: { x: 286, y: 172, w: 56, h: 68 }
     }
   };
 
@@ -974,6 +991,45 @@
     C.rect(ctx, 197, 211, 3, 2, p.accentSoft);
   }
 
+  function drawWell(ctx, p, st, t) {
+    const cx = 314;
+    const baseY = 236;
+    C.ellipse(ctx, cx, baseY + 3, 23, 6, "rgba(38, 28, 19, 0.2)");
+
+    // old stone well
+    C.rect(ctx, cx - 17, baseY - 21, 34, 22, "#8f8d83");
+    C.ellipse(ctx, cx, baseY + 1, 17, 6, "#9e9b90");
+    C.rect(ctx, cx - 15, baseY - 17, 3, 15, "rgba(255, 247, 220, 0.16)");
+    for (let i = 0; i < 3; i++) {
+      C.rect(ctx, cx - 16 + i * 11, baseY - 18 + (i % 2) * 4, 9, 1, "rgba(70, 61, 50, 0.3)");
+      C.rect(ctx, cx - 13 + i * 10, baseY - 9 - (i % 2) * 3, 8, 1, "rgba(70, 61, 50, 0.24)");
+    }
+    C.ellipse(ctx, cx, baseY - 21, 20, 7, "#b3b0a3");
+    C.ellipse(ctx, cx, baseY - 22, 16, 5, "#6b939b");
+    C.ellipse(ctx, cx, baseY - 22, 12, 3.5, "#4e7883");
+    C.rect(ctx, cx - 9, baseY - 24, 7, 1, "rgba(210, 239, 241, 0.45)");
+    C.rect(ctx, cx + 3, baseY - 22, 4, 1, "rgba(210, 239, 241, 0.3)");
+
+    // wooden posts, crossbar and little roof
+    C.rect(ctx, cx - 19, baseY - 50, 4, 31, "#8d644a");
+    C.rect(ctx, cx + 15, baseY - 50, 4, 31, "#8d644a");
+    C.rect(ctx, cx - 18, baseY - 49, 1, 28, "rgba(255, 224, 180, 0.22)");
+    C.rect(ctx, cx - 22, baseY - 49, 44, 4, "#76513c");
+    C.poly(ctx, [[cx - 27, baseY - 47], [cx, baseY - 61], [cx + 27, baseY - 47], [cx + 21, baseY - 43], [cx, baseY - 54], [cx - 21, baseY - 43]], "#9a5d49");
+    C.rect(ctx, cx - 24, baseY - 47, 48, 2, "#6d4035");
+    C.rect(ctx, cx - 3, baseY - 58, 1, 10, "rgba(255, 223, 185, 0.22)");
+    // rope and bucket
+    C.rect(ctx, cx - 1, baseY - 48, 2, 20, "#dcc69e");
+    C.rect(ctx, cx - 6, baseY - 31, 12, 9, "#8d6347");
+    C.rect(ctx, cx - 4, baseY - 29, 8, 5, "#b58860");
+    C.rect(ctx, cx - 1, baseY - 32, 1, 10, "#6f4c38");
+    C.rect(ctx, cx - 6, baseY - 31, 12, 1, "#d0a276");
+    if (st.snapshot.seasonKey === "winter") {
+      C.ellipse(ctx, cx, baseY - 60, 11, 2.3, "#f4fbfe");
+      C.rect(ctx, cx - 24, baseY - 48, 11, 2, "#eef8fc");
+    }
+  }
+
   function drawForeground(ctx, p, st, t) {
     drawBottomFence(ctx, p);
     // taller grass tufts along the lower corners
@@ -1052,7 +1108,8 @@
   }
 
   function draw(ctx, st, now, dt) {
-    const p = S.palette(st);
+    // Indoor wallpaper/rug makes only apply inside the cabin.
+    const p = window.CABIN_DATA.SEASONS[st.snapshot.seasonKey].palette;
     const t = now / 1000;
     const phase = st.snapshot.phase;
     ctx.imageSmoothingEnabled = false;
@@ -1068,6 +1125,7 @@
     drawField(ctx, p, st, t);
     drawBench(ctx, p, st, t);
     drawMailbox(ctx, p, st, t);
+    drawWell(ctx, p, st, t);
 
     // The tree is sorted together with the characters by its base line.
     // That keeps the fence behind its trunk and lets a character behind the

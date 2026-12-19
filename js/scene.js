@@ -69,6 +69,31 @@
       interact: { x: 442, y: 318 },
       hover: { x: 442, y: 300 },
       hit: { x: 416, y: 292, w: 52, h: 68 }
+    },
+    window: {
+      interact: { x: 240, y: 132 },
+      hover: { x: 240, y: 74 },
+      hit: { x: 160, y: 22, w: 160, h: 98 }
+    },
+    bookshelf: {
+      interact: { x: 556, y: 126 },
+      hover: { x: 556, y: 90 },
+      hit: { x: 514, y: 36, w: 96, h: 78 }
+    },
+    sofa: {
+      interact: { x: 552, y: 258 },
+      hover: { x: 552, y: 212 },
+      hit: { x: 496, y: 186, w: 104, h: 70 }
+    },
+    tea: {
+      interact: { x: 116, y: 296 },
+      hover: { x: 116, y: 296 },
+      hit: { x: 84, y: 284, w: 64, h: 54 }
+    },
+    lamp: {
+      interact: { x: 600, y: 258 },
+      hover: { x: 620, y: 176 },
+      hit: { x: 604, y: 156, w: 30, h: 92 }
     }
   };
 
@@ -156,7 +181,8 @@
   }
 
   function palette(st) {
-    return D.SEASONS[st.snapshot.seasonKey].palette;
+    const base = D.SEASONS[st.snapshot.seasonKey].palette;
+    return window.CABIN_DECOR ? window.CABIN_DECOR.apply(base, st.data && st.data.decor) : base;
   }
 
   function draw(ctx, st, now, dt) {
