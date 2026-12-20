@@ -101,6 +101,13 @@
     const fire = Number(saved.fireLevel);
     data.fireLevel = Math.max(1, Math.min(3, Number.isFinite(fire) ? Math.round(fire) : 1));
     data.flowersWatered = Boolean(saved.flowersWatered);
+    data.specimens = Array.isArray(saved.specimens) ? saved.specimens.filter(function (s) { return typeof s === "string"; }) : [];
+    data.birdsFed = Boolean(saved.birdsFed);
+    data.radioOn = Boolean(saved.radioOn);
+    data.lastTrack = typeof saved.lastTrack === "string" ? saved.lastTrack : "";
+    data.diaryLast = typeof saved.diaryLast === "string" ? saved.diaryLast : "";
+    data.fireLastMemory = Number.isFinite(Number(saved.fireLastMemory)) ? Number(saved.fireLastMemory) : -1;
+    data.windChimeHits = Number.isFinite(Number(saved.windChimeHits)) ? Number(saved.windChimeHits) : 0;
     return { data, hadSaved: true };
   }
 
@@ -141,6 +148,10 @@
     modalKind: null,
     waterAnim: 0,
     fireAnim: 0,
+    chimeAnim: 0,
+    fireplaceMemory: "",
+    pathStoryStep: 0,
+    pathStoryTimer: 0,
     cakeLit: true,
     hover: null,
     marker: null,
@@ -348,6 +359,23 @@
         const scale = SCALES[state.snapshot.seasonKey] || SCALES.autumn;
         const phase = state.snapshot.phase.key;
         const slow = phase === "night" || phase === "evening";
+        // Radio: if it is on, the notes follow the season/weather track list.
+        const story = window.CABIN_STORY;
+        let track = null;
+        if (state.data.radioOn && story && story.tracksFor) {
+          const list = story.tracksFor(state.snapshot.seasonKey, state.snapshot.weatherKey || "sunny");
+          if (list && list.length) {
+            let t = null;
+            if (state.data.lastTrack) t = list.filter(function (x) { return x.id === state.data.lastTrack; })[0];
+            if (!t) {
+              t = list[Math.floor(Math.random() * list.length)];
+              state.data.lastTrack = t.id;
+              try { window.localStorage.setItem(STORAGE_KEY, JSON.stringify(Object.assign({}, state.data, { version: 1 }))); } catch (err) {}
+            }
+            track = t;
+          }
+        }
+        const notes = track ? PATTERN.map(function (n, i) { return scale[(n + step) % scale.length]; }) : PATTERN;
         const note = scale[PATTERN[step % PATTERN.length]] * (step % 8 >= 4 ? 2 : 1);
         tone(note, slow ? 2.1 : 1.6, "sine", 0.032);
         if (step % 4 === 0) {
@@ -407,6 +435,11 @@
         tone(196, 2.0, "sine", 0.026, 0.18);
       } else if (name === "toggle") {
         tone(587.33, 0.4, "sine", 0.03, 0);
+      } else if (name === "chime") {
+        tone(1318.5, 1.4, "sine", 0.028, 0);
+        tone(1567.98, 1.6, "sine", 0.022, 0.05);
+        tone(2093.0, 1.8, "sine", 0.016, 0.11);
+        tone(2637.0, 1.2, "sine", 0.01, 0.18);
       }
     }
 
@@ -433,6 +466,7 @@
     const applied = audio.setEnabled(next);
     if (applied === false) return;
     state.data.sound = next;
+    if (!next) state.data.radioOn = false;
     saveData();
     if (next) audio.sfx("toggle");
     showToast(next ? "小屋的音乐响起来了。" : "小屋安静下来了。", 2200);
@@ -573,6 +607,16 @@
 
   function isWalkable(x, y, radius) {
     const r = radius == null ? 5 : radius;
+    if (isAtticSide() && window.CABIN_ATTIC) {
+      const b = state.place === "cellar" ? window.CABIN_ATTIC.CELLAR_BOUNDS : window.CABIN_ATTIC.ATTIC_BOUNDS;
+      if (x < b.left + r || x > b.right - r || y < b.top + r || y > b.bottom - r) return false;
+      const solids = state.place === "cellar" ? window.CABIN_ATTIC.CELLAR_SOLIDS : window.CABIN_ATTIC.ATTIC_SOLIDS;
+      for (let i = 0; i < solids.length; i++) {
+        const s = solids[i];
+        if (x + r > s.x && x - r < s.x + s.w && y + r > s.y && y - r < s.y + s.h) return false;
+      }
+      return true;
+    }
     const outside = isOutside() && O;
     const areas = outside ? O.SOLIDS : SOLIDS;
     if (outside) {
@@ -968,6 +1012,8 @@
     }
     if (state.waterAnim > 0) state.waterAnim = Math.max(0, state.waterAnim - dt * 0.9);
     if (state.fireAnim > 0) state.fireAnim = Math.max(0, state.fireAnim - dt * 0.8);
+    if (state.chimeAnim > 0) state.chimeAnim = Math.max(0, state.chimeAnim - dt * 0.8);
+    if (state.pathStoryTimer > 0) state.pathStoryTimer -= dt;
     if (isOutside() && O.updateGate) O.updateGate(dt, state.characters);
     else if (O.updateGate) O.updateGate(dt, null);
     updateControlled(dt);
@@ -1001,15 +1047,22 @@
     return state.place === "outdoor";
   }
 
+  function isAtticSide() {
+    return state.place === "attic" || state.place === "cellar";
+  }
+
   function currentLayout() {
+    if (isAtticSide() && window.CABIN_ATTIC) {
+      return state.place === "cellar" ? window.CABIN_ATTIC.CELLAR_LAYOUT : window.CABIN_ATTIC.ATTIC_LAYOUT;
+    }
     return isOutside() && O ? O.LAYOUT : S.LAYOUT;
   }
 
   function setPlaceUi() {
-    if (placeQuickText) placeQuickText.textContent = isOutside() ? "回屋" : "去院子";
+    if (placeQuickText) placeQuickText.textContent = isOutside() ? "回屋" : isAtticSide() ? "回小屋" : "去院子";
     if (placeQuickBtn) {
-      placeQuickBtn.setAttribute("aria-label", isOutside() ? "回到小屋" : "去院子里走走");
-      placeQuickBtn.classList.toggle("is-outside", isOutside());
+      placeQuickBtn.setAttribute("aria-label", isOutside() ? "回到小屋" : isAtticSide() ? "回到小屋" : "去院子里走走");
+      placeQuickBtn.classList.toggle("is-outside", isOutside() || isAtticSide());
     }
   }
 
@@ -1018,7 +1071,7 @@
 
   function goToPlace(target) {
     if (isDoorLocked() || state.modalOpen || state.sleeping || state.cutscene) return;
-    if (target !== "inside" && target !== "outdoor") return;
+    if (target !== "inside" && target !== "outdoor" && target !== "attic" && target !== "cellar") return;
     if (state.place === target) return;
     if (state.sit) standUp(false);
 
@@ -1032,12 +1085,21 @@
     state.cutscene = true;
 
     const leavingToOut = target === "outdoor";
+    const leavingToAttic = target === "attic" || target === "cellar";
     if (sceneTransition) {
       sceneTransition.hidden = false;
       sceneTransition.classList.remove("is-leaving", "is-arriving", "is-visible");
       void sceneTransition.offsetWidth;
-      if (sceneTransitionTitle) sceneTransitionTitle.textContent = leavingToOut ? "推开门，去院子里" : "推开门，回小屋";
-      if (sceneTransitionSub) sceneTransitionSub.textContent = leavingToOut ? "菜地和花圃都在等你" : "壁炉和热茶都在屋里";
+      if (sceneTransitionTitle) sceneTransitionTitle.textContent = leavingToOut
+        ? "推开门，去院子里"
+        : leavingToAttic
+          ? (target === "attic" ? "推开活板门，爬上阁楼" : "掀开地板盖板，下去地窖")
+          : "推开门，回小屋";
+      if (sceneTransitionSub) sceneTransitionSub.textContent = leavingToOut
+        ? "菜地和花圃都在等你"
+        : leavingToAttic
+          ? (target === "attic" ? "旧箱子和标本柜都藏在上面" : "坛坛罐罐都码在下面")
+          : "壁炉和热茶都在屋里";
       sceneTransition.classList.add("is-leaving");
     }
 
@@ -1050,6 +1112,9 @@
       if (leavingToOut) {
         if (lead) { lead.x = 158; lead.y = 232; lead.facing = "down"; lead.moving = false; lead.path = null; lead.hop = 0; }
         if (follow) { follow.x = 198; follow.y = 236; follow.facing = "down"; follow.moving = false; follow.path = null; follow.hop = 0; }
+      } else if (leavingToAttic) {
+        if (lead) { lead.x = 320; lead.y = 250; lead.facing = "down"; lead.moving = false; lead.path = null; lead.hop = 0; }
+        if (follow) { follow.x = 288; follow.y = 256; follow.facing = "down"; follow.moving = false; follow.path = null; follow.hop = 0; }
       } else {
         if (lead) { lead.x = 442; lead.y = 316; lead.facing = "up"; lead.moving = false; lead.path = null; lead.hop = 0; }
         if (follow) { follow.x = 410; follow.y = 316; follow.facing = "up"; follow.moving = false; follow.path = null; follow.hop = 0; }
@@ -1148,34 +1213,32 @@
     else if (next === 2) line = "添了柴，壁炉里的火旺起来了。";
     else line = "火已经烧得很旺啦，再添就要把屋子烤热了。";
     showBubble(state.controlled, line, 4400);
+    // winter: once the fire is really going, a memory from past winters drifts up
+    if (state.snapshot.seasonKey === "winter" && next >= 2) {
+      const memories = window.CABIN_STORY ? window.CABIN_STORY.FIRE_MEMORIES : [];
+      if (memories.length) {
+        let idx = state.data.fireLastMemory;
+        let tries = 0;
+        while (idx === state.data.fireLastMemory && tries < 10 && memories.length > 1) {
+          idx = Math.floor(Math.random() * memories.length);
+          tries++;
+        }
+        state.data.fireLastMemory = idx;
+        saveData();
+        state.fireplaceMemory = memories[idx];
+        window.setTimeout(function () {
+          if (!state.modalOpen && !state.cutscene && !state.speech) {
+            showBubble("him", state.fireplaceMemory, 6200);
+            const ch2 = controlledChar();
+            if (ch2) S.burstHearts(ch2.x, ch2.y - 30, 3);
+          }
+        }, 900);
+      }
+    }
     const ch = controlledChar();
     if (ch) ch.hop = 1.5;
     audio.sfx("toggle");
     refreshNear();
-  }
-
-  function openCropPicker() {
-    if (state.modalOpen) return;
-    const season = state.snapshot.seasonKey;
-    const items = window.CABIN_CROPS.list(season);
-    const selected = state.data.crop[season] || "auto";
-    const cards = items.map(function (item) {
-      const active = item.id === selected;
-      return '<button class="crop-option' + (active ? " is-active" : "") + '" type="button" data-crop-id="' + esc(item.id) + '" aria-pressed="' + (active ? "true" : "false") + '">' +
-        '<span class="crop-icon" aria-hidden="true">' + esc(item.icon) + "</span>" +
-        '<span class="crop-name">' + esc(item.name) + "</span>" +
-        '<span class="crop-tip">' + esc(item.tip) + "</span>" +
-        "</button>";
-    }).join("");
-    return [
-      '<p class="modal-kicker">FIELD · 小菜地</p>',
-      '<h2 id="modalTitle">今年种点什么？</h2>',
-      '<p class="modal-sub">现在是小屋里的' + esc(state.snapshot.season.name) + '，点一种北方当季的菜，菜地会立刻种满它。</p>',
-      '<div class="crop-grid">' + cards + "</div>",
-      '<button class="crop-auto' + (selected === "auto" ? " is-active" : "") + '" type="button" data-crop-id="auto" aria-pressed="' + (selected === "auto" ? "true" : "false") + '">🌱 跟随默认：每季混种几样</button>',
-      '<p class="real-note">选择会保存在这台设备上，每个季节各记一种；到了下一个季节会自动换成当季可选的新菜。</p>',
-      '<div class="modal-actions"><button class="pixel-btn" type="button" data-close data-autofocus>种好啦</button></div>'
-    ].join("");
   }
 
   function openCropPicker() {
@@ -1278,6 +1341,21 @@
     if (key === "lamp") return "看看落地灯";
     if (key === "flowers") return state.data.flowersWatered ? "再给花浇点水" : "给窗台的花浇水";
     if (key === "fireplace") return "给壁炉添柴火";
+    if (key === "diary") return "翻翻小屋日记";
+    if (key === "radio") return state.data.radioOn ? "关掉收音机" : "打开收音机";
+    if (key === "postcard") return "看看季节明信片";
+    if (key === "windchime") return "碰一下风铃";
+    if (key === "versionplaque") return "看看小屋版本";
+    if (key === "attic") return "推开活板门，爬上阁楼";
+    if (key === "cellar") return "掀开盖板，下去地窖";
+    if (key === "birdfeeder") return state.data.birdsFed ? "再喂喂小鸟" : "给窗台的小鸟喂食";
+    if (key === "cabinet") return "打开标本柜";
+    if (key === "box") return "翻翻旧箱子";
+    if (key === "album") return "翻开旧相册";
+    if (key === "hatch") return "回到小屋";
+    if (key === "jars") return "看看腌菜坛子";
+    if (key === "barrels") return "敲敲木桶";
+    if (key === "potatoes") return "看看储藏的土豆";
     if (key === "bed") return "躺下休息";
     if (key === "chairLeft" || key === "chairRight") return "坐下休息";
     if (key === "envelope") return state.data.letterRead ? "再读一遍那封信" : "读桌上的信";
@@ -1304,6 +1382,21 @@
     if (key === "window") return "窗户 · 看看窗外";
     if (key === "flowers") return "窗台的花 · 浇一浇";
     if (key === "fireplace") return "壁炉 · 添柴生火";
+    if (key === "diary") return "桌上的日记本 · 翻一翻";
+    if (key === "radio") return "小收音机 · 换一首歌";
+    if (key === "postcard") return "季节明信片 · 看看";
+    if (key === "windchime") return "窗边的风铃 · 碰一下";
+    if (key === "versionplaque") return "墙上的木牌 · 打开更新日志";
+    if (key === "attic") return "天花板上的活板门";
+    if (key === "cellar") return "地板上的小盖板";
+    if (key === "birdfeeder") return "冬天窗台上的鸟食盒 · 喂鸟";
+    if (key === "cabinet") return "标本柜 · 收藏图鉴";
+    if (key === "box") return "阁楼旧箱子";
+    if (key === "album") return "旧相册";
+    if (key === "hatch") return "活板门 · 回到小屋";
+    if (key === "jars") return "地窖的腌菜坛";
+    if (key === "barrels") return "木桶";
+    if (key === "potatoes") return "一筐土豆";
     if (key === "field") {
       const crop = state.data.crop[state.snapshot.seasonKey];
       if (crop && window.CABIN_CROPS) {
@@ -1333,9 +1426,16 @@
     const list = [];
 
     const layoutMap = currentLayout();
-    const keys = isOutside()
-      ? ["door", "field", "garden", "bench", "tree", "mailbox", "well", "gate"]
-      : ["bed", "chairLeft", "chairRight", "envelope", "gift", "door", "window", "bookshelf", "sofa", "tea", "lamp", "flowers", "fireplace"];
+    let keys;
+    if (isAtticSide()) {
+      keys = state.place === "cellar"
+        ? ["jars", "barrels", "potatoes", "hatch"]
+        : ["cabinet", "box", "album", "hatch"];
+    } else if (isOutside()) {
+      keys = ["door", "field", "garden", "bench", "tree", "mailbox", "well", "gate"];
+    } else {
+      keys = ["bed", "chairLeft", "chairRight", "envelope", "gift", "door", "window", "bookshelf", "sofa", "tea", "lamp", "flowers", "fireplace", "diary", "radio", "postcard", "windchime", "versionplaque", "attic", "cellar"];
+    }
 
     keys.forEach(function (key) {
       const layout = layoutMap[key];
@@ -1425,8 +1525,64 @@
       addFirewood();
       return;
     }
-    if (key === "bookshelf" || key === "sofa" || key === "tea" || key === "lamp") {
+    if (key === "bookshelf") {
+      openBookshelf();
+      return;
+    }
+    if (key === "sofa" || key === "tea" || key === "lamp") {
       indoorFlavor(key);
+      return;
+    }
+    if (key === "diary") {
+      openDiary();
+      return;
+    }
+    if (key === "radio") {
+      toggleRadio();
+      return;
+    }
+    if (key === "birdfeeder") {
+      feedBirds();
+      return;
+    }
+    if (key === "postcard") {
+      openPostcard();
+      return;
+    }
+    if (key === "windchime") {
+      ringWindChime();
+      return;
+    }
+    if (key === "versionplaque") {
+      openChangelog();
+      return;
+    }
+    if (key === "attic") {
+      goToPlace("attic");
+      return;
+    }
+    if (key === "cellar") {
+      goToPlace("cellar");
+      return;
+    }
+    if (key === "hatch") {
+      goToPlace("inside");
+      return;
+    }
+    if (key === "cabinet") {
+      openSpecimenCabinet();
+      return;
+    }
+    if (key === "box") {
+      openAtticBox();
+      return;
+    }
+    if (key === "album") {
+      openAlbum();
+      return;
+    }
+    if (key === "jars" || key === "barrels" || key === "potatoes") {
+      cellarFlavor(key);
       return;
     }
     if (key === "bed") {
@@ -1503,6 +1659,7 @@
       showToast("那里好像过不去，换个方向试试。", 1900);
       return;
     }
+    if (isOutside()) pathStoryAdvance();
     ch.path = path;
     state.marker = { x: cell.x, y: cell.y + 3 };
   }
@@ -1680,6 +1837,10 @@
       text = state.controlled === "him"
         ? "院子里由「" + (state.data.names.him || "我") + "」行动 · 看看菜地和花圃。"
         : "院子里可以看看菜地、花圃，或者到小屋门口回屋。";
+    } else if (state.place === "attic") {
+      text = "阁楼里堆着旧箱子、相册和标本柜。中间的地板活板门可以回小屋。";
+    } else if (state.place === "cellar") {
+      text = "地窖里凉凉的，腌菜坛、木桶和一筐土豆。中间的盖板可以回小屋。";
     } else if (state.controlled === "him") {
       text = "现在由「" + (state.data.names.him || "我") + "」行动 · Tab 换回" + herName() + "。";
     } else {
@@ -1711,10 +1872,15 @@
       }
     }
     const outside = isOutside();
+    const attic = isAtticSide();
     const layout = currentLayout();
-    const order = outside
-      ? ["gate", "tree", "well", "mailbox", "bench", "garden", "field", "door"]
-      : ["tea", "flowers", "fireplace", "window", "bookshelf", "lamp", "sofa", "door", "gift", "envelope", "chairRight", "chairLeft", "bed"];
+    const order = attic
+      ? (state.place === "cellar"
+        ? ["potatoes", "barrels", "jars", "hatch"]
+        : ["album", "box", "cabinet", "hatch"])
+      : outside
+        ? ["gate", "tree", "well", "mailbox", "bench", "garden", "field", "door"]
+        : ["birdfeeder", "attic", "cellar", "versionplaque", "windchime", "diary", "radio", "postcard", "tea", "flowers", "fireplace", "window", "bookshelf", "lamp", "sofa", "door", "gift", "envelope", "chairRight", "chairLeft", "bed"];
     for (let i = 0; i < order.length; i++) {
       const key = order[i];
       const hit = layout[key] && layout[key].hit;
@@ -1766,6 +1932,7 @@
     canvas.focus({ preventScroll: true });
     hoverTip.hidden = true;
     const p = canvasPoint(event);
+    if (isOutside() && tryOutdoorSpecimenClick(p.x, p.y)) return;
     const target = hitTest(p.x, p.y);
     if (target) {
       if (target.type === "partner") {
@@ -1776,6 +1943,61 @@
     } else {
       moveToFloor(p.x, p.y);
     }
+  }
+
+  /* ----- outdoor clickable specimens (butterfly, leaf, wildflower, ...) ----- */
+  function specimenHotspots() {
+    // positions match the drawing in outdoor.js
+    return [
+      { id: "butterfly", x: 188, y: 238, r: 16 },
+      { id: "wildflower", x: 330, y: 310, r: 16 },
+      { id: "leaf", x: 534, y: 338, r: 16 },
+      { id: "rainbow", x: 470, y: 140, r: 24 },
+      { id: "firefly", x: 210, y: 300, r: 22 },
+      { id: "snowflake", x: 310, y: 120, r: 22 }
+    ];
+  }
+
+  function specimenAvailable(id) {
+    const snap = state.snapshot;
+    const season = snap.seasonKey;
+    const weather = snap.weatherKey || "sunny";
+    const night = snap.phase.key === "evening" || snap.phase.key === "night";
+    if (id === "butterfly") return season === "spring" && weather === "sunny";
+    if (id === "wildflower") return season === "summer" && weather === "sunny";
+    if (id === "leaf") return season === "autumn" && weather === "partly";
+    if (id === "rainbow") return Boolean(snap.rainbow);
+    if (id === "firefly") return season === "summer" && weather === "sunny" && night;
+    if (id === "snowflake") return season === "winter" && weather === "rain";
+    return false;
+  }
+
+  function tryOutdoorSpecimenClick(x, y) {
+    const list = specimenHotspots();
+    for (let i = 0; i < list.length; i++) {
+      const s = list[i];
+      if (Math.hypot(x - s.x, y - s.y) <= s.r) {
+        if (!specimenAvailable(s.id)) return false;
+        if (state.data.specimens && state.data.specimens.indexOf(s.id) !== -1) {
+          const item = STORY.SPECIMENS.filter(function (z) { return z.id === s.id; })[0];
+          showToast(item ? item.name + "已经收进标本柜啦。" : "已经收集过啦。", 2200);
+          return true;
+        }
+        collectSpecimen(s.id);
+        return true;
+      }
+    }
+    return false;
+  }
+
+  function pathStoryAdvance() {
+    const story = STORY.PATH_STORY || [];
+    if (!story.length) return;
+    if (state.pathStoryTimer > 0) return;
+    const idx = Math.min(state.pathStoryStep, story.length - 1);
+    showToast(story[idx], 3000);
+    state.pathStoryStep = state.pathStoryStep >= story.length - 1 ? 0 : state.pathStoryStep + 1;
+    state.pathStoryTimer = 2.6;
   }
 
   /* ------------------------------------------------------------------ *
@@ -1846,6 +2068,7 @@
     }
     if (event.target.closest("[data-decor-kind]")) onDecorChoice(event);
     if (event.target.closest("[data-crop-id]")) onCropChoice(event);
+    if (event.target.closest("[data-book-id]") || event.target.closest("#copyPostcardBtn")) onStoryChoice(event);
   });
 
   /* ------------------------------------------------------------------ *
@@ -2400,6 +2623,289 @@
     windowViewTimer = window.requestAnimationFrame(windowViewFrame);
   }
 
+  /* ------------------------------------------------------------------ *
+   * v2.0 narrative: diary, bookshelf, postcards, radio, specimens, attic
+   * ------------------------------------------------------------------ */
+
+  const STORY = window.CABIN_STORY;
+
+  function openDiary() {
+    if (state.modalOpen) return;
+    const season = state.snapshot.seasonKey;
+    const weatherKey = state.snapshot.weatherKey || "sunny";
+    const byWeather = STORY.DIARY[season] || STORY.DIARY.spring;
+    let pool = byWeather[weatherKey] || byWeather.sunny || [];
+    if (!pool.length) pool = byWeather.sunny || [];
+    let line = "";
+    if (pool.length) {
+      let tries = 0;
+      do {
+        line = pool[Math.floor(Math.random() * pool.length)];
+        tries++;
+      } while (line === state.data.diaryLast && tries < 8 && pool.length > 1);
+      state.data.diaryLast = line;
+      saveData();
+    }
+    const seasonName = state.snapshot.season.name;
+    const weatherName = state.snapshot.weather ? state.snapshot.weather.name : "晴天";
+    const html = [
+      '<p class="modal-kicker">DIARY · 小屋日记</p>',
+      '<h2 id="modalTitle">今天的小屋</h2>',
+      '<div class="diary-page">',
+      '<div class="diary-page-top"><span>' + esc(state.snapshot.dateLabel) + " · " + esc(seasonName) + "</span><span>" + esc(weatherName) + "</span></div>",
+      '<p class="diary-text">' + esc(line) + "</p>",
+      '<div class="diary-page-sign">—— 写在小屋的日记本里</div>',
+      "</div>",
+      '<p class="real-note">日记会按季节和天气变化：现在翻开，看到的就是' + esc(seasonName) + "·" + esc(weatherName) + "的那一页。</p>",
+      '<div class="modal-actions"><button class="pixel-btn" type="button" data-close data-autofocus>合上日记</button></div>'
+    ].join("");
+    openModal("diary", html);
+  }
+
+  function openBookshelf() {
+    if (state.modalOpen) return;
+    const books = STORY.BOOKS.map(function (book) {
+      return '<button class="book-spine" type="button" data-book-id="' + esc(book.id) + '" aria-label="翻开' + esc(book.title) + '">' +
+        '<span class="book-spine-color" style="background:' + esc(book.color) + '"></span>' +
+        '<span class="book-spine-title">' + esc(book.title) + "</span></button>";
+    }).join("");
+    const html = [
+      '<p class="modal-kicker">BOOKSHELF · 书架</p>',
+      '<h2 id="modalTitle">抽一本书来看看</h2>',
+      '<p class="modal-sub">每一本书里都夹着一段小东西：一句诗、一页笔记，或者一张通往别处的纸条。</p>',
+      '<div class="book-spines">' + books + "</div>",
+      '<div class="book-page" id="bookPage"><p class="book-page-empty">点一本书，翻开它。</p></div>',
+      '<div class="modal-actions"><button class="pixel-btn" type="button" data-close data-autofocus>放回书架</button></div>'
+    ].join("");
+    openModal("bookshelf", html);
+  }
+
+  function openBook(bookId) {
+    const book = STORY.BOOKS.filter(function (b) { return b.id === bookId; })[0];
+    if (!book) return;
+    const page = document.getElementById("bookPage");
+    if (!page) return;
+    const link = book.type === "link" && book.href
+      ? '<p class="book-page-link"><a href="' + esc(book.href) + '" target="_blank" rel="noopener">' + esc(book.label || "打开链接") + " ↗</a></p>"
+      : "";
+    page.innerHTML = '<p class="book-page-title">' + esc(book.title) + "</p>" +
+      '<p class="book-page-text">' + esc(book.text) + "</p>" + link;
+    const spines = document.querySelectorAll(".book-spine");
+    spines.forEach(function (s) { s.classList.toggle("is-open", s.getAttribute("data-book-id") === bookId); });
+    audio.sfx("toggle");
+  }
+
+  function openPostcard() {
+    if (state.modalOpen) return;
+    const season = state.snapshot.seasonKey;
+    const card = STORY.POSTCARDS[season];
+    const html = [
+      '<p class="modal-kicker">POSTCARD · 季节明信片</p>',
+      '<h2 id="modalTitle">' + esc(card.title) + "</h2>",
+      '<div class="postcard">',
+      '<div class="postcard-stamp" aria-hidden="true">' + (season === "spring" ? "🌷" : season === "summer" ? "🌻" : season === "autumn" ? "🍁" : "❄️") + "</div>",
+      '<div class="postcard-tag">' + esc(card.tag) + "</div>",
+      '<div class="postcard-art" aria-hidden="true">' + postcardArt(season) + "</div>",
+      '<p class="postcard-text">' + esc(card.text) + "</p>",
+      '<p class="postcard-sign">' + esc(card.sign) + "</p>",
+      "</div>",
+      '<p class="real-note">每个季节都有一张固定的像素明信片；可以截图分享，也可以一键复制文案。</p>',
+      '<div class="modal-actions"><button class="pixel-btn" type="button" id="copyPostcardBtn" data-autofocus>复制明信片文案</button><button class="pixel-btn pixel-btn-ghost" type="button" data-close>收起来</button></div>'
+    ].join("");
+    openModal("postcard", html);
+  }
+
+  function postcardArt(season) {
+    const bg = { spring: "#f7dbe2", summer: "#cfe9f0", autumn: "#f6e2b8", winter: "#dbe9f4" }[season];
+    const hill = { spring: "#a9d18f", summer: "#8fc48a", autumn: "#d9a557", winter: "#eef6fa" }[season];
+    const sun = { spring: "#ffd7a0", summer: "#ffe27a", autumn: "#ffc36b", winter: "#e8f2fb" }[season];
+    return '<svg viewBox="0 0 240 120" preserveAspectRatio="none" width="100%" height="100%">' +
+      '<rect width="240" height="120" fill="' + bg + '"/>' +
+      '<circle cx="190" cy="30" r="14" fill="' + sun + '"/>' +
+      '<path d="M0 92 Q60 64 120 86 T240 78 L240 120 L0 120Z" fill="' + hill + '"/>' +
+      '<path d="M0 104 Q80 88 160 100 T240 98 L240 120 L0 120Z" fill="' + hill + '" opacity="0.75"/>' +
+      '<rect x="36" y="72" width="34" height="24" fill="#f6e7c8"/><path d="M30 74 L53 58 L76 74Z" fill="#a35c4a"/><rect x="48" y="82" width="9" height="14" fill="#8d5b44"/>' +
+      '<rect x="101" y="86" width="4" height="16" fill="#8d5b44"/><circle cx="103" cy="80" r="11" fill="' + (season === "autumn" ? "#e7a94e" : season === "winter" ? "#dbe9f0" : "#7cb968") + '"/>' +
+      "</svg>";
+  }
+
+  function copyPostcardText() {
+    const season = state.snapshot.seasonKey;
+    const card = STORY.POSTCARDS[season];
+    const text = card.text + "\n" + card.sign + "\n—— 我们的小屋 · " + state.snapshot.season.name;
+    const done = function (ok) {
+      showToast(ok ? "明信片文案复制好啦，去分享吧。" : "复制没有成功，可以手动选中文案复制。", 2600);
+    };
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(text).then(function () { done(true); }, function () { done(fallbackCopy(text)); });
+    } else {
+      done(fallbackCopy(text));
+    }
+  }
+
+  function fallbackCopy(text) {
+    try {
+      const ta = document.createElement("textarea");
+      ta.value = text;
+      ta.style.position = "fixed";
+      ta.style.opacity = "0";
+      document.body.appendChild(ta);
+      ta.select();
+      const ok = document.execCommand("copy");
+      ta.remove();
+      return ok;
+    } catch (err) {
+      return false;
+    }
+  }
+
+  function feedBirds() {
+    const first = !state.data.birdsFed;
+    state.data.birdsFed = true;
+    saveData();
+    showToast(first ? "在窗台撒了一把鸟食——看，小鸟们来啦！" : "又添了一把鸟食，小鸟们吃得很开心。", 3000);
+    audio.sfx("toggle");
+    refreshNear();
+  }
+
+  function toggleRadio() {
+    const on = !state.data.radioOn;
+    state.data.radioOn = on;
+    saveData();
+    if (on) {
+      if (!audio.isEnabled()) {
+        const applied = audio.setEnabled(true);
+        if (applied !== false) state.data.sound = true;
+      }
+      saveData();
+    } else {
+      audio.setEnabled(false);
+      state.data.sound = false;
+      saveData();
+    }
+    updateSoundUi();
+    const track = currentRadioTrack();
+    showToast(on ? "收音机打开了，正在放：" + track.name : "收音机安静下来了。", 2400);
+    refreshNear();
+  }
+
+  function currentRadioTrack() {
+    if (!STORY || !STORY.RADIO_TRACKS) return { name: "小屋的歌" };
+    const list = STORY.tracksFor(state.snapshot.seasonKey, state.snapshot.weatherKey || "sunny");
+    let track = null;
+    if (state.data.lastTrack) {
+      track = list.filter(function (t) { return t.id === state.data.lastTrack; })[0] || STORY.RADIO_TRACKS.filter(function (t) { return t.id === state.data.lastTrack; })[0];
+    }
+    if (!track) track = list[0] || STORY.RADIO_TRACKS[0];
+    return track;
+  }
+
+  function ringWindChime() {
+    state.chimeAnim = 1;
+    state.data.windChimeHits = (state.data.windChimeHits || 0) + 1;
+    saveData();
+    if (!audio.isEnabled()) {
+      // the chime is a small sound of its own; turn the cabin sound on briefly
+      const applied = audio.setEnabled(true);
+      if (applied !== false) { state.data.sound = true; updateSoundUi(); }
+    }
+    audio.sfx("chime");
+    const wind = STORY.WIND_LEVELS[state.snapshot.windKey] || STORY.WIND_LEVELS.breeze;
+    const lines = ["叮铃——风铃轻轻响了一声。", "叮咚——风铃转了一下，声音很清脆。", "叮铃铃——今天" + wind.name + "，风铃自己也在轻轻晃。"];
+    showToast(lines[Math.floor(Math.random() * lines.length)], 2300);
+    refreshNear();
+  }
+
+  function openSpecimenCabinet() {
+    if (state.modalOpen) return;
+    const owned = state.data.specimens || [];
+    const items = STORY.SPECIMENS.map(function (s) {
+      const has = owned.indexOf(s.id) !== -1;
+      return '<div class="specimen-card' + (has ? " is-owned" : "") + '">' +
+        '<span class="specimen-icon" aria-hidden="true">' + (has ? esc(s.icon) : "🔒") + "</span>" +
+        '<span class="specimen-name">' + esc(has ? s.name : "还没收集到") + "</span>" +
+        '<span class="specimen-hint">' + esc(s.hint) + "</span>" +
+        "</div>";
+    }).join("");
+    const pct = Math.round((owned.length / STORY.SPECIMENS.length) * 100);
+    const html = [
+      '<p class="modal-kicker">SPECIMENS · 标本柜</p>',
+      '<h2 id="modalTitle">院子里的收藏</h2>',
+      '<p class="modal-sub">在对应的季节和天气里，点一点院子里的蝴蝶、落叶、野花……把它们收进标本柜。</p>',
+      '<div class="specimen-progress"><div class="specimen-progress-bar"><i style="width:' + pct + '%"></i></div><span>' + owned.length + " / " + STORY.SPECIMENS.length + "</span></div>",
+      '<div class="specimen-grid">' + items + "</div>",
+      '<p class="real-note">标本会保存在这台设备上；天气和季节都跟着现实时间走。</p>',
+      '<div class="modal-actions"><button class="pixel-btn" type="button" data-close data-autofocus>合上柜门</button></div>'
+    ].join("");
+    openModal("specimens", html);
+  }
+
+  function collectSpecimen(id) {
+    const spec = STORY.SPECIMENS.filter(function (s) { return s.id === id; })[0];
+    if (!spec) return false;
+    if (!Array.isArray(state.data.specimens)) state.data.specimens = [];
+    if (state.data.specimens.indexOf(id) !== -1) return false;
+    state.data.specimens.push(id);
+    saveData();
+    const ch = controlledChar();
+    if (ch) S.burstSparkles(ch.x, ch.y - 30, 10);
+    audio.sfx("gift");
+    showToast("收集到标本：" + spec.name + "（" + state.data.specimens.length + "/" + STORY.SPECIMENS.length + "）", 3200);
+    refreshNear();
+    return true;
+  }
+
+  function openAtticBox() {
+    if (state.modalOpen) return;
+    const lines = [
+      "旧箱子里是一摞摞的信，每一封都写着同一个收信人。最上面那封的封口还没拆。",
+      "箱底压着一件旧毛衣，闻起来有晒过太阳的味道。",
+      "里面还有一张拍立得：两个人站在小屋门口，笑得很开心。",
+      "一本旧日历，每一页都圈了一个日期，旁边写着“今天也很喜欢你”。"
+    ];
+    const line = lines[Math.floor(Math.random() * lines.length)];
+    openModal("box", '<p class="modal-kicker">ATTIC · 阁楼储物间</p><h2 id="modalTitle">旧箱子</h2><div class="about-card"><p class="about-quote">' + esc(line) + '</p></div><div class="modal-actions"><button class="pixel-btn" type="button" data-close data-autofocus>合上箱盖</button></div>');
+  }
+
+  function openAlbum() {
+    if (state.modalOpen) return;
+    const pages = [
+      ["那年春天", "院子里的第一朵花开的时候，我们在窗边拍了第一张合照。"],
+      ["那年夏天", "井水很凉，西瓜很甜，蝉叫得整间屋子都听得见。"],
+      ["那年秋天", "满地金黄的落叶，你说要捡一片夹进书里。"],
+      ["那年冬天", "下了好大一场雪，屋顶白了，壁炉里的火一直没熄。"]
+    ];
+    const cards = pages.map(function (p) {
+      return '<div class="album-page"><h3>' + esc(p[0]) + "</h3><p>" + esc(p[1]) + "</p></div>";
+    }).join("");
+    openModal("album", '<p class="modal-kicker">ALBUM · 旧相册</p><h2 id="modalTitle">一页一页的四季</h2><div class="album-pages">' + cards + '</div><div class="modal-actions"><button class="pixel-btn" type="button" data-close data-autofocus>合上相册</button></div>');
+  }
+
+  function cellarFlavor(key) {
+    let line;
+    if (key === "jars") line = pick(["腌菜坛子里是去年秋天腌的酸菜，盖子一掀，酸香扑鼻。", "一坛萝卜干，一坛糖蒜，还有一坛不知道是什么的宝贝。"]);
+    else if (key === "barrels") line = pick(["木桶里装着今年的新米，敲一敲，声音闷闷的。", "桶盖上积了一点灰，说明很久没人来过了。"]);
+    else line = pick(["一筐土豆，还有几个红薯。地窖里冬暖夏凉，它们能放到开春。", "土豆芽眼还没冒出来，看来还能再存一阵子。"]);
+    showBubble(state.controlled, line, 4200);
+    const ch = controlledChar();
+    if (ch) ch.hop = 1.5;
+    audio.sfx("talk");
+  }
+
+  /* ----- v2.0 event handlers ----- */
+
+  function onStoryChoice(event) {
+    const bookBtn = event.target.closest ? event.target.closest("[data-book-id]") : null;
+    if (bookBtn) {
+      openBook(bookBtn.getAttribute("data-book-id"));
+      return;
+    }
+    const copyBtn = event.target.closest ? event.target.closest("#copyPostcardBtn") : null;
+    if (copyBtn) {
+      copyPostcardText();
+    }
+  }
+
   function openDecor() {
     if (state.modalOpen) return;
     openModal("decor", buildDecorHtml());
@@ -2647,7 +3153,7 @@
   if (placeQuickBtn) {
     placeQuickBtn.addEventListener("click", function () {
       if (state.modalOpen || state.cutscene || state.sleeping) return;
-      goToPlace(isOutside() ? "inside" : "outdoor");
+      goToPlace(isOutside() || isAtticSide() ? "inside" : "outdoor");
     });
   }
 
@@ -2773,6 +3279,14 @@
       openDecor: openDecor,
       openWindowView: openWindowView,
       openCropPicker: openCropPicker,
+      openDiary: openDiary,
+      openBookshelf: openBookshelf,
+      openPostcard: openPostcard,
+      openSpecimenCabinet: openSpecimenCabinet,
+      toggleRadio: toggleRadio,
+      ringWindChime: ringWindChime,
+      feedBirds: feedBirds,
+      collectSpecimen: collectSpecimen,
       waterFlowers: waterFlowers,
       addFirewood: addFirewood,
       goToPlace: goToPlace,

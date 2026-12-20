@@ -374,10 +374,29 @@
     const festivals = getFestivalsForDate(d);
     const todayFestivals = festivals.filter(function (festival) { return festival.isToday; });
     const weather = window.CABIN_WEATHER ? window.CABIN_WEATHER.getWeather(d) : null;
+    // wind: a daily "档位" derived from the date + weather. Sunny is usually a
+    // gentle breeze, rainy/overcast days can be windy, winter nights often still.
+    const dayNumber = Math.floor(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / 86400000);
+    const windRoll = Math.abs(Math.sin(dayNumber * 12.9898 + 78.233) * 43758.5453) % 1;
+    let windKey;
+    if (weather && weather.key === "rain") windKey = "windy";
+    else if (weather && weather.key === "overcast") windKey = windRoll > 0.5 ? "windy" : "breeze";
+    else if (seasonKey === "winter" && weather && weather.key === "sunny") windKey = windRoll > 0.6 ? "breeze" : "still";
+    else windKey = windRoll > 0.7 ? "windy" : "breeze";
+    // rainbow: only when yesterday was rainy and today is sunny (雨停之后)
+    const yesterday = new Date(d.getFullYear(), d.getMonth(), d.getDate() - 1, 12, 0, 0);
+    const prevWeather = window.CABIN_WEATHER ? window.CABIN_WEATHER.getWeather(yesterday) : null;
+    const rainbowRoll = Math.abs(Math.sin(dayNumber * 7.233 + 1.7) * 24634.6345) % 1;
+    const rainbow = Boolean(weather && weather.key === "sunny" && prevWeather && prevWeather.key === "rain" && rainbowRoll > 0.25);
+    // moon phase from the date (0 new, 0.5 full)
+    const moonPhase = ((dayNumber % 295) / 295 + 0.5) % 1;
     return {
       date: d,
       weather: weather,
       weatherKey: weather ? weather.key : "sunny",
+      windKey: windKey,
+      rainbow: rainbow,
+      moonPhase: moonPhase,
       seasonKey,
       season,
       phase,
@@ -555,7 +574,14 @@
     decor: { rug: "season", wallpaper: "season" },
     fireLevel: 1,
     flowersWatered: false,
-    crop: { spring: null, summer: null, autumn: null, winter: null }
+    crop: { spring: null, summer: null, autumn: null, winter: null },
+    specimens: [],
+    birdsFed: false,
+    radioOn: false,
+    lastTrack: "",
+    diaryLast: "",
+    fireLastMemory: -1,
+    windChimeHits: 0
   };
 
   const DOOR = {

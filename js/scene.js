@@ -104,6 +104,46 @@
       interact: { x: 420, y: 208 },
       hover: { x: 420, y: 120 },
       hit: { x: 385, y: 76, w: 69, h: 116 }
+    },
+    diary: {
+      interact: { x: 448, y: 268 },
+      hover: { x: 446, y: 238 },
+      hit: { x: 426, y: 236, w: 48, h: 30 }
+    },
+    radio: {
+      interact: { x: 232, y: 142 },
+      hover: { x: 230, y: 86 },
+      hit: { x: 210, y: 70, w: 38, h: 34 }
+    },
+    postcard: {
+      interact: { x: 150, y: 230 },
+      hover: { x: 150, y: 220 },
+      hit: { x: 134, y: 212, w: 34, h: 26 }
+    },
+    windchime: {
+      interact: { x: 304, y: 140 },
+      hover: { x: 304, y: 52 },
+      hit: { x: 292, y: 22, w: 26, h: 58 }
+    },
+    versionplaque: {
+      interact: { x: 140, y: 132 },
+      hover: { x: 132, y: 56 },
+      hit: { x: 112, y: 48, w: 40, h: 28 }
+    },
+    attic: {
+      interact: { x: 138, y: 130 },
+      hover: { x: 72, y: 62 },
+      hit: { x: 50, y: 56, w: 44, h: 32 }
+    },
+    birdfeeder: {
+      interact: { x: 252, y: 140 },
+      hover: { x: 252, y: 118 },
+      hit: { x: 238, y: 116, w: 28, h: 26 }
+    },
+    cellar: {
+      interact: { x: 452, y: 310 },
+      hover: { x: 452, y: 326 },
+      hit: { x: 428, y: 316, w: 48, h: 28 }
     }
   };
 
@@ -207,6 +247,10 @@
       window.CABIN_OUTDOOR.draw(ctx, st, now, dt);
       return;
     }
+    if ((st.place === "attic" || st.place === "cellar") && window.CABIN_ATTIC) {
+      window.CABIN_ATTIC.draw(ctx, st, now, dt);
+      return;
+    }
 
     drawBase(ctx, p, st, t);
     drawRug(ctx, p, st, t);
@@ -217,6 +261,10 @@
     drawWallDecor(ctx, p, st, t);
     drawExtensionWallDecor(ctx, p, st, t);
     drawFestivalDecor(ctx, p, st, t);
+    drawAtticHatch(ctx, p, st, t);
+    drawVersionPlaque(ctx, p, st, t, 132, 62);
+    drawWindChime(ctx, p, st, t, 304, 24);
+    drawRadio(ctx, p, st, t, 210, 70);
 
     const items = [];
     items.push({ y: 190, fn: () => drawFireplace(ctx, p, st, t) });
@@ -242,6 +290,9 @@
     items.push({ y: 250, fn: () => drawSofa(ctx, p, st, t) });
     items.push({ y: 339, fn: () => drawTeaNook(ctx, p, st, t) });
     items.push({ y: 346, fn: () => drawIndoorDoor(ctx, p, st, t) });
+    items.push({ y: 339, fn: () => drawFloorTrapdoor(ctx, p, st, t) });
+    items.push({ y: 252, fn: () => drawDiary(ctx, p, st, t, 430, 236) });
+    items.push({ y: 244, fn: () => drawPostcard(ctx, p, st, t, 134, 214) });
 
     Object.keys(st.characters).forEach((key) => {
       const ch = st.characters[key];
@@ -493,9 +544,35 @@
     C.rect(ctx, WIN.x - 8, WIN.y + WIN.h, WIN.w + 16, 1, alpha("#ffeac5", 0.35));
     C.rect(ctx, WIN.x - 4, WIN.y + WIN.h + 4, WIN.w + 8, 3, "rgba(57, 33, 22, 0.28)");
 
+    // winter: a tiny bird feeder on the right side of the sill; feeding brings birds
+    if (st.snapshot.seasonKey === "winter") drawWindowBirdFeeder(ctx, p, st, t);
+
     // vase and candle on the sill
     drawSillProps(ctx, p, st, t);
     drawCurtains(ctx, p, st, t);
+  }
+
+  function drawWindowBirdFeeder(ctx, p, st, t) {
+    const fx = 246, fy = 120;
+    // little wooden tray hooked to the sill
+    C.rect(ctx, fx - 8, fy + 4, 22, 2, "#8c6a50");
+    C.rect(ctx, fx - 6, fy + 6, 18, 5, "#a67c54");
+    C.rect(ctx, fx - 5, fy + 2, 14, 4, "#d9b477");
+    C.rect(ctx, fx - 4, fy + 1, 12, 2, "#e8c888");
+    for (let i = 0; i < 5; i++) C.rect(ctx, fx - 3 + i * 2, fy + 2 + (i % 2), 1, 1, "#7a5a3c");
+    C.rect(ctx, fx + 14, fy - 2, 1, 10, "#6b4a33");
+    if (st.data && st.data.birdsFed) {
+      for (let i = 0; i < 4; i++) {
+        const bx = fx - 16 + i * 12 + Math.sin(t * 1.4 + i * 1.7) * 3;
+        const by = fy - 4 - (i % 2) * 4 + Math.abs(Math.sin(t * 5 + i)) * 1.5;
+        C.ellipse(ctx, bx, by, 4, 3, i % 2 ? "#8a6a55" : "#6f5340");
+        C.circle(ctx, bx + 3, by - 2, 2.4, i % 2 ? "#a8886e" : "#8a6a55");
+        C.rect(ctx, bx + 5, by - 2, 2, 1, "#e8b45a");
+        C.rect(ctx, bx + 4, by - 3, 1, 1, "#2a2118");
+        C.rect(ctx, bx - 2, by + 2, 1, 2, "#5a4634");
+        C.rect(ctx, bx + 2, by + 2, 1, 2, "#5a4634");
+      }
+    }
   }
 
   function windowSky(st) {
@@ -512,6 +589,13 @@
     }
   }
 
+  function windStrength(st) {
+    if (window.CABIN_STORY && window.CABIN_STORY.WIND_LEVELS && st.snapshot.windKey) {
+      return window.CABIN_STORY.WIND_LEVELS[st.snapshot.windKey].sway;
+    }
+    return 1;
+  }
+
   function drawStars(ctx, p, st, t) {
     const stars = windowSky(st).stars;
     if (!stars) return;
@@ -520,9 +604,24 @@
       const x = WIN.innerX + 5 + Math.floor(rand(i * 7 + 3) * (WIN.innerW - 10));
       const y = WIN.innerY + 4 + Math.floor(rand(i * 11 + 9) * 38);
       const twinkle = 0.45 + 0.55 * Math.abs(Math.sin(t * 0.9 + i * 1.7));
-      C.rect(ctx, x, y, 1, 1, `rgba(255, 244, 208, ${twinkle * phase.stars})`);
+      C.rect(ctx, x, y, 1, 1, `rgba(255, 244, 208, ${twinkle * stars})`);
       if (i % 5 === 0) {
         C.rect(ctx, x - 1, y, 1, 1, `rgba(255, 244, 208, ${twinkle * 0.4})`);
+      }
+    }
+    // occasional shooting star on clear nights
+    if (stars > 0.5) {
+      const period = 14;
+      const cyc = t % period;
+      if (cyc < 1.2) {
+        const u = cyc / 1.2;
+        const sx = WIN.innerX + 96 - u * 44;
+        const sy = WIN.innerY + 8 + u * 18;
+        ctx.globalAlpha = Math.sin(u * Math.PI) * 0.9;
+        C.rect(ctx, sx, sy, 3, 1, "#fff8dc");
+        C.rect(ctx, sx + 3, sy - 1, 3, 1, "rgba(255, 244, 208, 0.6)");
+        C.rect(ctx, sx + 6, sy - 2, 4, 1, "rgba(255, 244, 208, 0.3)");
+        ctx.globalAlpha = 1;
       }
     }
   }
@@ -570,12 +669,56 @@
       ctx.globalAlpha = 0.18;
       C.circle(ctx, x, y, 12, "#dbe8ff");
       ctx.globalAlpha = 1;
-      C.circle(ctx, x, y, 7, "#f1ebd1");
-      C.circle(ctx, x + 3, y - 2, 5, skyInfo.top);
-      C.rect(ctx, x - 3, y + 1, 2, 1, "rgba(132, 139, 165, 0.55)");
-      C.rect(ctx, x + 1, y + 3, 1, 1, "rgba(132, 139, 165, 0.45)");
+      // the moon's phase changes with the date
+      drawMoonPhase(ctx, x, y, skyInfo.top, st);
       ctx.restore();
     }
+  }
+
+  function drawMoonPhase(ctx, x, y, skyColor, st) {
+    // 0 new moon .. 0.5 full .. back to new; computed from the day number.
+    const date = st.snapshot.date || new Date();
+    const dayNumber = Math.floor(Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()) / 86400000);
+    const phase = ((dayNumber % 295) / 295 + 0.5) % 1; // 0..1 synodic
+    const illumination = (1 - Math.cos(phase * Math.PI * 2)) / 2; // 0 new, 1 full
+    C.circle(ctx, x, y, 7, "#f1ebd1");
+    if (illumination < 0.08) {
+      C.circle(ctx, x, y, 7, skyColor);
+      C.rect(ctx, x - 2, y - 1, 1, 1, "rgba(255, 244, 208, 0.5)");
+      return;
+    }
+    if (illumination > 0.92) {
+      C.circle(ctx, x - 2, y - 2, 2, "rgba(210, 205, 185, 0.7)");
+      C.circle(ctx, x + 3, y + 2, 1.4, "rgba(210, 205, 185, 0.6)");
+      return;
+    }
+    // crescent / quarter / gibbous: carve the shadowed part with sky colour
+    const waxing = phase < 0.5;
+    const k = Math.min(7, Math.abs(illumination - 0.5) * 14);
+    ctx.save();
+    ctx.beginPath();
+    ctx.arc(x, y, 7, 0, Math.PI * 2);
+    ctx.clip();
+    ctx.fillStyle = skyColor;
+    if (illumination < 0.5) {
+      // crescent: darken all but a crescent on the lit side
+      ctx.fillRect(x - 8, y - 8, 16, 16);
+      ctx.fillStyle = "#f1ebd1";
+      ctx.beginPath();
+      ctx.arc(x, y, 7, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = skyColor;
+      ctx.beginPath();
+      ctx.arc(x + (waxing ? -k : k), y, 7, 0, Math.PI * 2);
+      ctx.fill();
+    } else {
+      // gibbous: shadow a small lens on the dark side
+      ctx.beginPath();
+      ctx.arc(x + (waxing ? k : -k), y, 7, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.restore();
+    C.circle(ctx, x - 2, y - 2, 1.4, "rgba(210, 205, 185, 0.55)");
   }
 
   function drawWindowClouds(ctx, p, st, t) {
@@ -2072,6 +2215,136 @@
     }
   }
 
+  /* ----- v2.0 props: diary, radio, postcard, wind chime, plaque, attic hatch ----- */
+
+  function drawDiary(ctx, p, st, t, x, y) {
+    // a small closed notebook lying on the table's front edge
+    C.ellipse(ctx, x + 16, y + 20, 18, 4, "rgba(40, 24, 16, 0.22)");
+    C.rect(ctx, x, y + 4, 34, 15, "#5f4231");
+    C.rect(ctx, x + 1, y + 3, 32, 14, "#8d5b44");
+    C.rect(ctx, x + 3, y + 4, 28, 11, "#f6ead2");
+    C.rect(ctx, x + 4, y + 5, 25, 1, "rgba(120, 90, 60, 0.25)");
+    C.rect(ctx, x + 4, y + 8, 20, 1, "rgba(120, 90, 60, 0.2)");
+    C.rect(ctx, x + 4, y + 11, 22, 1, "rgba(120, 90, 60, 0.2)");
+    C.rect(ctx, x, y + 4, 34, 3, "#c08a62");
+    C.rect(ctx, x + 26, y + 1, 3, 13, "#c94f4a");
+    C.rect(ctx, x + 27, y + 2, 1, 5, "#e57a70");
+    // a tiny bookmark ribbon
+    C.rect(ctx, x + 12, y + 16, 3, 5, p.accent);
+  }
+
+  function drawRadio(ctx, p, st, t, x, y) {
+    // vintage tabletop radio; waves glow softly when music is on
+    C.ellipse(ctx, x + 16, y + 22, 17, 4, "rgba(40, 24, 16, 0.22)");
+    C.rect(ctx, x, y + 4, 32, 17, "#6b4a36");
+    C.rect(ctx, x + 1, y + 3, 30, 16, "#9a6a4b");
+    C.rect(ctx, x + 3, y + 5, 16, 11, "#3f2c22");
+    for (let i = 0; i < 4; i++) C.rect(ctx, x + 4 + i * 4, y + 6, 1, 9, "rgba(230, 200, 150, 0.25)");
+    C.circle(ctx, x + 25, y + 9, 3.2, "#e8d4a8");
+    C.circle(ctx, x + 25, y + 9, 2, "#5d4332");
+    C.rect(ctx, x + 22, y + 14, 6, 2, "#d7b47a");
+    C.rect(ctx, x + 5, y + 2, 22, 1, "#c79a72");
+    // little antenna
+    C.line(ctx, x + 28, y + 3, x + 36, y - 9, "#8c6a50", 1);
+    if (state_isRadioOn(st)) {
+      for (let i = 0; i < 3; i++) {
+        const ph = (t * 0.8 + i * 0.33) % 1;
+        C.rect(ctx, x + 37 + i * 2, y - 12 - i * 2 - ph * 3, 1, 2, "rgba(255, 228, 160, " + (0.5 * (1 - ph)) + ")");
+      }
+    }
+  }
+
+  function state_isRadioOn(st) {
+    return Boolean(st.data && st.data.radioOn);
+  }
+
+  function drawPostcard(ctx, p, st, t, x, y) {
+    // leaning seasonal postcard in a little wooden stand
+    C.ellipse(ctx, x + 16, y + 22, 17, 4, "rgba(40, 24, 16, 0.2)");
+    C.rect(ctx, x, y + 4, 32, 18, "#7a563b");
+    C.rect(ctx, x + 1, y + 3, 30, 17, "#f4e8d2");
+    C.rect(ctx, x + 3, y + 5, 26, 8, p.accentSoft);
+    C.circle(ctx, x + 9, y + 9, 2, p.accent);
+    C.rect(ctx, x + 17, y + 9, 9, 1, "rgba(90, 60, 40, 0.35)");
+    C.rect(ctx, x + 4, y + 15, 18, 1, "rgba(90, 60, 40, 0.28)");
+    C.rect(ctx, x + 4, y + 17, 12, 1, "rgba(90, 60, 40, 0.22)");
+    C.rect(ctx, x + 25, y + 14, 4, 4, p.accent);
+    C.rect(ctx, x, y + 21, 32, 2, "#6b4a33");
+  }
+
+  function drawWindChime(ctx, p, st, t, x, y) {
+    // hangs in front of the window; sways more on windy days
+    const wind = windStrength(st);
+    const chime = st.chimeAnim || 0;
+    const sway = Math.sin(t * (1.2 + wind * 1.8)) * (1 + wind * 3.2) + Math.sin(t * 14) * chime * 5;
+    C.rect(ctx, x - 7, y, 14, 2, "#6b4a33");
+    C.line(ctx, x - 5, y + 2, x - 5 + sway * 0.4, y + 12, "#8c7a62", 1);
+    C.line(ctx, x, y + 2, x + sway * 0.5, y + 16, "#8c7a62", 1);
+    C.line(ctx, x + 5, y + 2, x + 5 + sway * 0.4, y + 10, "#8c7a62", 1);
+    // metal tubes
+    C.rect(ctx, x - 6 + sway * 0.4, y + 12, 2, 15, "#c9d4d8");
+    C.rect(ctx, x - 1 + sway * 0.5, y + 16, 2, 19, "#b7c6cc");
+    C.rect(ctx, x + 4 + sway * 0.4, y + 10, 2, 13, "#d5dfe2");
+    C.rect(ctx, x - 1 + sway * 0.5, y + 35, 2, 3, "#9aa9af");
+    // little bell at the bottom
+    C.poly(ctx, [[x - 5 + sway * 0.6, y + 41], [x + 3 + sway * 0.6, y + 41], [x - 1 + sway * 0.6, y + 49]], "#e8c878");
+    C.rect(ctx, x - 2 + sway * 0.6, y + 49, 2, 2, "#a8813f");
+    if (chime > 0.05) {
+      // little sound rings drifting out when the chime is touched
+      for (let i = 0; i < 3; i++) {
+        const a = (1 - chime) * 10 + i * 7;
+        C.rect(ctx, x + 12 + a, y + 24 + i * 6 - a * 0.4, 2, 1, "rgba(255, 236, 180, " + (chime * 0.7) + ")");
+        C.rect(ctx, x - 14 - a, y + 24 + i * 6 - a * 0.4, 2, 1, "rgba(255, 236, 180, " + (chime * 0.7) + ")");
+      }
+    }
+  }
+
+  function drawVersionPlaque(ctx, p, st, t, x, y) {
+    // a small wooden plaque on the wall showing the current version
+    C.rect(ctx, x - 16, y - 10, 32, 20, "#6b4a33");
+    C.rect(ctx, x - 15, y - 9, 30, 18, "#b98b5e");
+    C.rect(ctx, x - 15, y - 9, 30, 1, "rgba(255, 240, 210, 0.3)");
+    C.rect(ctx, x - 16, y - 10, 3, 3, "#d8c8a8");
+    C.rect(ctx, x + 13, y - 10, 3, 3, "#d8c8a8");
+    C.rect(ctx, x - 16, y + 7, 3, 3, "#d8c8a8");
+    C.rect(ctx, x + 13, y + 7, 3, 3, "#d8c8a8");
+    const version = (window.CABIN_CHANGELOG && window.CABIN_CHANGELOG.current) || "2.0";
+    ctx.save();
+    ctx.font = "bold 10px monospace";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillStyle = "#3f2a1c";
+    ctx.fillText("v" + version, x, y + 1);
+    ctx.restore();
+    // tiny heart above
+    drawHeart(ctx, x - 3, y - 17, p.accent, 2);
+  }
+
+  function drawAtticHatch(ctx, p, st, t) {
+    // a small wooden hatch high on the left wall, just under the shelf — the hidden attic entrance
+    const x = 52, y = 58, w = 40, h = 24;
+    C.rect(ctx, x, y, w, h, "#6b4a33");
+    C.rect(ctx, x + 2, y + 2, w - 4, h - 4, "#a67c54");
+    for (let i = 1; i < 3; i++) C.rect(ctx, x + 2, y + 2 + i * 6, w - 4, 1, "rgba(50, 32, 20, 0.3)");
+    C.rect(ctx, x + w / 2 - 1, y + 2, 2, h - 4, "#6b4a33");
+    C.circle(ctx, x + w / 2, y + h - 7, 3, "#e8c878");
+    C.circle(ctx, x + w / 2, y + h - 7, 1.5, "#5d4332");
+    // a little cord hanging down
+    C.line(ctx, x + w - 8, y + h, x + w - 8 + Math.sin(t * 1.1) * 1.5, y + h + 10, "#8c6a50", 1);
+    C.circle(ctx, x + w - 8 + Math.sin(t * 1.1) * 1.5, y + h + 12, 2, "#d8b477");
+  }
+
+  function drawFloorTrapdoor(ctx, p, st, t) {
+    // a small floor hatch at the bottom-right edge — the hidden cellar entrance
+    const x = 430, y = 318, w = 46, h = 22;
+    C.rect(ctx, x, y, w, h, "#5c3f2d");
+    C.rect(ctx, x + 2, y + 2, w - 4, h - 4, "#8a6145");
+    for (let i = 1; i < 3; i++) C.rect(ctx, x + 4 + i * 12, y + 2, 1, h - 4, "rgba(40, 26, 18, 0.4)");
+    C.rect(ctx, x + 2, y + 2, w - 4, 1, "rgba(255, 226, 180, 0.22)");
+    C.circle(ctx, x + w - 9, y + h / 2, 2.6, "#e8c878");
+    C.circle(ctx, x + w - 9, y + h / 2, 1.2, "#3f2d21");
+  }
+
   function drawEnvelope(ctx, p, st, t, x, y) {
     if (st.letterRead) {
       C.rect(ctx, x, y + 2, 27, 14, "#dcc5a4");
@@ -2936,7 +3209,13 @@
   }
 
   function drawHoverAndMarker(ctx, st, t) {
-    const hoverLayout = st.place === "outdoor" && window.CABIN_OUTDOOR ? window.CABIN_OUTDOOR.LAYOUT : LAYOUT;
+    const outside = st.place === "outdoor" && window.CABIN_OUTDOOR;
+    const attic = (st.place === "attic" || st.place === "cellar") && window.CABIN_ATTIC;
+    const hoverLayout = outside
+      ? window.CABIN_OUTDOOR.LAYOUT
+      : attic
+        ? (st.place === "cellar" ? window.CABIN_ATTIC.CELLAR_LAYOUT : window.CABIN_ATTIC.ATTIC_LAYOUT)
+        : LAYOUT;
     if (st.hover) {
       let anchor = null;
       if (st.hover === "npc") {

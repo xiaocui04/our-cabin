@@ -3209,6 +3209,301 @@ html.door-locked body {
   }
 }
 
+/* ----------------------------- v2.0 story ----------------------------- */
+
+.diary-page {
+  padding: 16px 18px 14px;
+  border: 1px solid rgba(93, 59, 42, 0.22);
+  border-radius: 2px;
+  background:
+    repeating-linear-gradient(0deg, transparent 0 27px, rgba(120, 90, 60, 0.16) 27px 28px),
+    linear-gradient(180deg, #fffaf0, #f7ecd6);
+  box-shadow: 0 4px 0 rgba(60, 36, 22, 0.18);
+}
+
+.diary-page-top {
+  display: flex;
+  justify-content: space-between;
+  color: var(--ink-faint);
+  font-family: var(--mono);
+  font-size: 9.5px;
+  letter-spacing: 0.03em;
+}
+
+.diary-text {
+  margin: 12px 0 10px;
+  color: #4a3427;
+  font-family: var(--serif);
+  font-size: 16px;
+  line-height: 1.9;
+}
+
+.diary-page-sign {
+  text-align: right;
+  color: var(--ink-faint);
+  font-size: 10px;
+}
+
+.book-spines {
+  display: flex;
+  align-items: flex-end;
+  gap: 6px;
+  min-height: 150px;
+  padding: 10px 12px 0;
+  margin-bottom: 12px;
+  border-bottom: 4px solid var(--line);
+  background: linear-gradient(180deg, rgba(255, 250, 239, 0.3), rgba(93, 59, 42, 0.08));
+  overflow-x: auto;
+}
+
+.book-spine {
+  appearance: none;
+  flex: 0 0 auto;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 8px;
+  width: 48px;
+  min-height: 132px;
+  padding: 8px 3px;
+  border: 0;
+  border-radius: 2px 2px 0 0;
+  background: rgba(255, 250, 239, 0.55);
+  color: var(--ink);
+  font-family: inherit;
+  cursor: pointer;
+  transition: transform 140ms ease, background 140ms ease;
+}
+
+.book-spine:hover {
+  transform: translateY(-4px);
+  background: rgba(255, 246, 225, 0.9);
+}
+
+.book-spine.is-open {
+  transform: translateY(-6px);
+  background: rgba(255, 244, 214, 0.95);
+}
+
+.book-spine-color {
+  display: block;
+  width: 30px;
+  height: 76px;
+  border-radius: 2px 2px 0 0;
+  box-shadow: inset 3px 0 0 rgba(255, 255, 255, 0.2), inset -3px 0 0 rgba(40, 24, 14, 0.22);
+}
+
+.book-spine-title {
+  writing-mode: vertical-rl;
+  color: var(--ink-soft);
+  font-family: var(--serif);
+  font-size: 11px;
+  letter-spacing: 0.04em;
+  line-height: 1.2;
+}
+
+.book-page {
+  min-height: 92px;
+  padding: 13px 15px;
+  border: 1px solid rgba(93, 59, 42, 0.2);
+  background: rgba(255, 250, 238, 0.6);
+}
+
+.book-page-empty {
+  margin: 0;
+  color: var(--ink-faint);
+  font-size: 11.5px;
+}
+
+.book-page-title {
+  margin: 0 0 6px;
+  color: var(--ink);
+  font-family: var(--serif);
+  font-size: 16px;
+  font-weight: 700;
+}
+
+.book-page-text {
+  margin: 0;
+  color: #5a4232;
+  font-family: var(--serif);
+  font-size: 14px;
+  line-height: 1.9;
+}
+
+.book-page-link {
+  margin: 9px 0 0;
+}
+
+.book-page-link a {
+  color: var(--accent-strong);
+  font-size: 11px;
+  font-weight: 700;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.postcard {
+  position: relative;
+  padding: 16px 18px 15px;
+  border: 2px solid #d7c3a1;
+  border-radius: 2px;
+  background: #fffaf0;
+  box-shadow: 0 5px 0 rgba(60, 36, 22, 0.18);
+}
+
+.postcard-stamp {
+  position: absolute;
+  top: 12px;
+  right: 14px;
+  display: grid;
+  place-items: center;
+  width: 38px;
+  height: 42px;
+  border: 1px dashed #c9a87c;
+  background: rgba(255, 240, 220, 0.6);
+  font-size: 20px;
+}
+
+.postcard-tag {
+  color: var(--ink-faint);
+  font-family: var(--mono);
+  font-size: 9px;
+  letter-spacing: 0.12em;
+  margin-bottom: 8px;
+}
+
+.postcard-art {
+  height: 118px;
+  overflow: hidden;
+  border-radius: 2px;
+  margin-bottom: 11px;
+}
+
+.postcard-text {
+  margin: 0 0 8px;
+  color: #4a3427;
+  font-family: var(--serif);
+  font-size: 16px;
+  line-height: 1.8;
+}
+
+.postcard-sign {
+  margin: 0;
+  text-align: right;
+  color: var(--ink-soft);
+  font-size: 11px;
+}
+
+.specimen-progress {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 12px;
+  color: var(--ink-soft);
+  font-family: var(--mono);
+  font-size: 11px;
+}
+
+.specimen-progress-bar {
+  flex: 1;
+  height: 8px;
+  border: 1px solid rgba(93, 59, 42, 0.3);
+  background: rgba(93, 59, 42, 0.1);
+}
+
+.specimen-progress-bar i {
+  display: block;
+  height: 100%;
+  background: var(--accent);
+}
+
+.specimen-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.specimen-card {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 10px 9px 9px;
+  border: 1px dashed rgba(93, 59, 42, 0.28);
+  background: rgba(255, 250, 239, 0.35);
+  opacity: 0.72;
+}
+
+.specimen-card.is-owned {
+  border-style: solid;
+  border-color: var(--line);
+  background: rgba(255, 246, 225, 0.9);
+  opacity: 1;
+  box-shadow: 0 3px 0 rgba(60, 36, 22, 0.14);
+}
+
+.specimen-icon {
+  font-size: 26px;
+  line-height: 1.2;
+}
+
+.specimen-name {
+  color: var(--ink);
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.specimen-hint {
+  color: var(--ink-faint);
+  font-size: 9px;
+  line-height: 1.5;
+}
+
+.album-pages {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.album-page {
+  padding: 11px 12px;
+  border: 1px solid rgba(93, 59, 42, 0.2);
+  background: rgba(255, 250, 238, 0.55);
+}
+
+.album-page h3 {
+  margin: 0 0 5px;
+  color: var(--ink);
+  font-family: var(--serif);
+  font-size: 14px;
+}
+
+.album-page p {
+  margin: 0;
+  color: var(--ink-soft);
+  font-size: 10.5px;
+  line-height: 1.8;
+}
+
+@media (max-width: 560px) {
+  .specimen-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .album-pages {
+    grid-template-columns: 1fr;
+  }
+
+  .diary-text {
+    font-size: 14.5px;
+  }
+
+  .book-spine {
+    width: 42px;
+  }
+}
+
 kbd {
   font-family: var(--mono);
 }

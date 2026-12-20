@@ -162,7 +162,7 @@
     return window.CABIN_WEATHER ? window.CABIN_WEATHER.skyFor(phase, weather) : { top: phase.skyTop, bottom: phase.skyBottom, sunVisible: true, stars: phase.stars };
   }
 
-  function drawSky(ctx, p, phase, t, weather) {
+  function drawSky(ctx, p, phase, t, weather, st) {
     const w = weather || { key: "sunny", cloud: 0.16, rain: 0, dim: 0 };
     const sky = weatherSky(phase, w);
     const g = ctx.createLinearGradient(0, 0, 0, 116);
@@ -196,9 +196,7 @@
         C.circle(ctx, sx + 5, sy + 4, 2, "rgba(255, 255, 255, 0.3)");
       }
     } else if (sky.stars > 0.05) {
-      C.circle(ctx, sx, sy, 15, phase.sun);
-      C.circle(ctx, sx + 7, sy - 4, 13, sky.top);
-      C.circle(ctx, sx - 6, sy - 5, 2, "rgba(255, 248, 214, 0.45)");
+      drawMoon(ctx, sx, sy, sky.top, phase, st);
     }
 
     // drifting clouds; thicker and darker as the weather gets cloudier
@@ -422,7 +420,8 @@
     const tx = 584;
     const base = 190;
     const season = st.snapshot.seasonKey;
-    const sway = Math.sin(t * 0.8) * 1.4;
+    const windSway = window.CABIN_STORY && st.snapshot.windKey ? window.CABIN_STORY.WIND_LEVELS[st.snapshot.windKey].sway : 1;
+    const sway = Math.sin(t * 0.8) * 1.4 * windSway;
     C.ellipse(ctx, tx, base + 2, 25, 6, "rgba(35, 24, 18, 0.2)");
 
     // winter snow bed behind the trunk
@@ -1517,6 +1516,309 @@
     }
   }
 
+  // ---- moon phase, moonlight, rainbow, shadows, fireflies, bird feeder ----
+  // 0 = new, 0.5 = full, 1 = new again. Computed from the date so it changes
+  // night by night without any storage.
+  function moonPhaseValue(st) {
+    const date = st.snapshot.date || new Date();
+    const dayNumber = Math.floor(Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()) / 86400000);
+    return ((dayNumber % 295) / 295 + 0.5) % 1;
+  }
+
+  function drawMoon(ctx, sx, sy, skyColor, phase, st) {
+    const phaseValue = moonPhaseValue(st);
+    const illumination = (1 - Math.cos(phaseValue * Math.PI * 2)) / 2;
+    C.circle(ctx, sx, sy, 15, phase.sun);
+    // always draw a soft halo
+    ctx.save();
+    ctx.globalCompositeOperation = "screen";
+    glow(ctx, sx, sy, 40, "rgba(210, 225, 255, 0.16)");
+    ctx.restore();
+    // draw the dark part with the sky colour to leave a lit phase shape
+    if (illumination < 0.9) {
+      const k = Math.min(15, Math.abs(illumination - 0.5) * 30);
+      ctx.save();
+      ctx.beginPath();
+      ctx.arc(sx, sy, 15, 0, Math.PI * 2);
+      ctx.clip();
+      ctx.fillStyle = skyColor;
+      if (illumination < 0.5) {
+        ctx.fillRect(sx - 16, sy - 16, 32, 32);
+        ctx.fillStyle = phase.sun;
+        ctx.beginPath();
+        ctx.arc(sx, sy, 15, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = skyColor;
+        ctx.beginPath();
+        ctx.arc(sx + (phaseValue < 0.5 ? -k : k), sy, 15, 0, Math.PI * 2);
+        ctx.fill();
+      } else {
+        ctx.beginPath();
+        ctx.arc(sx + (phaseValue < 0.5 ? k : -k), sy, 15, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.restore();
+    }
+    C.rect(ctx, sx - 8, sy - 3, 2, 1, "rgba(150, 150, 140, 0.45)");
+    C.rect(ctx, sx + 4, sy + 4, 3, 2, "rgba(150, 150, 140, 0.35)");
+  }
+
+  function drawShadows(ctx, st, t) {
+    const snap = st.snapshot;
+    const phase = snap.phase;
+    const isDay = phase.key === "day" || phase.key === "dawn" || phase.key === "dusk";
+    if (!isDay) return;
+    const m = snap.minutes;
+    const rise = snap.sunrise;
+    const set = snap.sunset;
+    const span = Math.max(1, set - rise);
+    const progress = Math.max(0, Math.min(1, (m - rise) / span));
+    const noon = Math.abs(progress - 0.5) * 2; // 0 noon, 1 sunrise/sunset
+    const weather = snap.weather;
+    const clear = weather ? (weather.key === "sunny" ? 1 : weather.key === "partly" ? 0.55 : 0.2) : 1;
+    // shadow length: short at noon, long near sunrise/sunset
+    const length = 0.45 + noon * 1.5;
+    const dir = progress < 0.5 ? 1 : -1; // morning shadows to the right, evening to the left
+    const alphaMul = clear * (phase.key === "day" ? 1 : 0.6);
+
+    // house shadow: a slanted band from the base of the house across the lawn
+    ctx.save();
+    ctx.globalAlpha = 0.2 * alphaMul;
+    C.poly(ctx, [[60, 186], [282, 186], [282 + dir * 90 * length, 186 + 60 * length], [60 + dir * 90 * length, 186 + 60 * length]], "#2a2118");
+    ctx.restore();
+
+    // tree shadow: ellipse stretching away from the sun
+    ctx.save();
+    ctx.globalAlpha = 0.2 * alphaMul;
+    C.ellipse(ctx, 584 + dir * 34 * length, 194 + 10 * length, 30 * length, 8, "#2a2118");
+    C.ellipse(ctx, 584 + dir * 16 * length, 192 + 4 * length, 22, 6, "#2a2118");
+    ctx.restore();
+
+    // flower pot / flower bed shadows
+    ctx.save();
+    ctx.globalAlpha = 0.16 * alphaMul;
+    C.ellipse(ctx, 113 + dir * 18 * length, 336, 22 * length, 5, "#2a2118");
+    C.ellipse(ctx, 470 + dir * 14 * length, 330, 26 * length, 5, "#2a2118");
+    ctx.restore();
+
+    // character shadows already drawn under each character; add a subtle long shadow
+    ctx.save();
+    ctx.globalAlpha = 0.14 * alphaMul;
+    Object.keys(st.characters || {}).forEach(function (k) {
+      const ch = st.characters[k];
+      if (!ch) return;
+      C.ellipse(ctx, ch.x + dir * 9 * length, ch.y + 1, 7 * length, 2.4, "#2a2118");
+    });
+    ctx.restore();
+  }
+
+  function drawMoonlight(ctx, st, t) {
+    const snap = st.snapshot;
+    const night = snap.phase.key === "evening" || snap.phase.key === "night";
+    const weather = snap.weather;
+    if (!night) return;
+    if (!weather || weather.key !== "sunny") return;
+    const strength = snap.phase.key === "night" ? 0.16 : 0.1;
+    ctx.save();
+    ctx.globalCompositeOperation = "screen";
+    const g = ctx.createLinearGradient(0, 110, 0, H);
+    g.addColorStop(0, "rgba(150, 185, 240, " + (strength * 0.5) + ")");
+    g.addColorStop(1, "rgba(120, 160, 230, " + (strength * 0.8) + ")");
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 104, W, H - 104);
+    // moonlit patches on the lawn
+    glow(ctx, 480, 250, 150, "rgba(170, 200, 255, 0.1)");
+    glow(ctx, 200, 280, 120, "rgba(170, 200, 255, 0.07)");
+    ctx.restore();
+  }
+
+  function drawRainbow(ctx, st, t) {
+    // a soft rainbow appears for a short while after rain on a sunny day
+    const snap = st.snapshot;
+    if (!snap.rainbow) return;
+    const colors = ["#e46a6a", "#e9a14f", "#f2d35e", "#7fbf6a", "#64a8d6", "#8d7cc9"];
+    const cx = 470, cy = 236;
+    ctx.save();
+    ctx.globalAlpha = 0.42;
+    colors.forEach(function (color, i) {
+      ctx.strokeStyle = color;
+      ctx.lineWidth = 6;
+      ctx.beginPath();
+      ctx.arc(cx, cy, 120 - i * 6, Math.PI, Math.PI * 2);
+      ctx.stroke();
+    });
+    ctx.restore();
+    // tiny sparkle at the foot of the rainbow
+    for (let i = 0; i < 4; i++) {
+      const sx = cx - 120 + i * 80 + Math.sin(t * 2 + i) * 4;
+      C.rect(ctx, sx, cy - 6 + (i % 2) * 3, 2, 2, "rgba(255, 255, 255, 0.7)");
+    }
+  }
+
+  function drawFireflies(ctx, st, t) {
+    const snap = st.snapshot;
+    if (snap.seasonKey !== "summer") return;
+    if (snap.phase.key !== "evening" && snap.phase.key !== "night") return;
+    if (snap.weather && snap.weather.key !== "sunny") return;
+    for (let i = 0; i < 12; i++) {
+      const bx = 70 + (hash(i + 3) * 500 + Math.sin(t * 0.35 + i) * 34) % 500;
+      const by = 250 + hash(i + 17) * 80 + Math.cos(t * 0.5 + i * 1.3) * 14;
+      const glowA = 0.35 + 0.55 * Math.abs(Math.sin(t * 1.6 + i * 2.1));
+      ctx.save();
+      ctx.globalCompositeOperation = "screen";
+      glow(ctx, bx, by, 9, "rgba(230, 255, 140, " + (0.5 * glowA) + ")");
+      ctx.restore();
+      C.rect(ctx, bx, by, 2, 2, "rgba(248, 255, 190, " + glowA + ")");
+    }
+  }
+
+  function drawWindLeaves(ctx, st, t) {
+    const wind = window.CABIN_STORY && st.snapshot.windKey ? window.CABIN_STORY.WIND_LEVELS[st.snapshot.windKey] : null;
+    if (!wind || wind.leaves <= 1) return;
+    const count = wind.leaves * 4;
+    for (let i = 0; i < count; i++) {
+      const speed = 26 + hash(i + 3) * 30;
+      const x = (hash(i + 11) * W + t * speed) % W;
+      const y = 130 + hash(i + 23) * 180 + Math.sin(t * 1.6 + i) * 12;
+      const c = i % 3 === 0 ? "#d99a52" : i % 3 === 1 ? "#e6b45c" : "#c96f3c";
+      C.rect(ctx, x, y, 3, 2, c);
+      C.rect(ctx, x + 1, y - 1, 2, 1, "rgba(255, 240, 210, 0.35)");
+    }
+  }
+
+  function drawBirdFeeder(ctx, st, t) {
+    const snap = st.snapshot;
+    if (snap.seasonKey !== "winter") return;
+    // a little wooden feeder mounted on the right side of the window sill
+    const fx = 206, fy = 132;
+    C.rect(ctx, fx - 8, fy + 4, 22, 2, "#8c6a50");
+    C.rect(ctx, fx - 6, fy + 6, 18, 5, "#a67c54");
+    C.rect(ctx, fx - 5, fy + 2, 14, 4, "#d9b477");
+    C.rect(ctx, fx - 4, fy + 1, 12, 2, "#e8c888");
+    for (let i = 0; i < 5; i++) C.rect(ctx, fx - 3 + i * 2, fy + 2 + (i % 2), 1, 1, "#7a5a3c");
+    C.rect(ctx, fx + 14, fy - 2, 1, 10, "#6b4a33");
+    if (st.data && st.data.birdsFed) {
+      // a few little birds hop around the feeder
+      for (let i = 0; i < 4; i++) {
+        const bx = fx - 18 + i * 12 + Math.sin(t * 1.3 + i * 1.7) * 3;
+        const by = fy - 4 - (i % 2) * 4 + Math.abs(Math.sin(t * 5 + i)) * 1.5;
+        C.ellipse(ctx, bx, by, 4, 3, i % 2 ? "#8a6a55" : "#6f5340");
+        C.circle(ctx, bx + 3, by - 2, 2.4, i % 2 ? "#a8886e" : "#8a6a55");
+        C.rect(ctx, bx + 5, by - 2, 2, 1, "#e8b45a");
+        C.rect(ctx, bx + 4, by - 3, 1, 1, "#2a2118");
+        C.rect(ctx, bx - 2, by + 2, 1, 2, "#5a4634");
+        C.rect(ctx, bx + 2, by + 2, 1, 2, "#5a4634");
+      }
+    }
+  }
+
+  function drawSpecimens(ctx, st, t) {
+    const snap = st.snapshot;
+    const season = snap.seasonKey;
+    const weather = snap.weatherKey || "sunny";
+    const night = snap.phase.key === "evening" || snap.phase.key === "night";
+    const owned = (st.data && st.data.specimens) || [];
+    // butterfly — spring, sunny, near the flower bed
+    if (season === "spring" && weather === "sunny") {
+      const bx = 188 + Math.sin(t * 1.8) * 14;
+      const by = 238 + Math.cos(t * 2.3) * 8;
+      const flap = Math.abs(Math.sin(t * 12)) * 3 + 1;
+      C.ellipse(ctx, bx - flap, by, flap, 4, "#f2b7c8");
+      C.ellipse(ctx, bx + flap, by, flap, 4, "#f2b7c8");
+      C.rect(ctx, bx - 1, by - 4, 2, 8, "#7a4e3a");
+      C.rect(ctx, bx - flap, by - 1, 2, 2, "#fff3d8");
+      C.rect(ctx, bx + flap - 2, by - 1, 2, 2, "#fff3d8");
+      if (owned.indexOf("butterfly") !== -1) C.rect(ctx, bx - 1, by - 9, 2, 2, "#ffe28a");
+    }
+    // wildflower — summer, sunny, at the edge of the field
+    if (season === "summer" && weather === "sunny") {
+      const fx = 330, fy = 310;
+      C.rect(ctx, fx, fy - 9, 1, 10, "#5f8b52");
+      C.ellipse(ctx, fx - 3, fy - 4, 3, 1.4, "#6a9b5c");
+      const sway = Math.sin(t * 1.2) * 0.8;
+      for (let i = 0; i < 6; i++) {
+        const a = (i / 6) * Math.PI * 2;
+        C.circle(ctx, fx + sway + Math.cos(a) * 4, fy - 12 + Math.sin(a) * 4, 2.3, "#f7e9a0");
+      }
+      C.circle(ctx, fx + sway, fy - 12, 2, "#c78b3e");
+    }
+    // fallen golden leaf — autumn, partly cloudy, under the big tree
+    if (season === "autumn" && weather === "partly") {
+      const lx = 534 + Math.sin(t * 0.9) * 3;
+      const ly = 338;
+      C.ellipse(ctx, lx, ly, 5, 2.6, "#e2a94d");
+      C.ellipse(ctx, lx + 2, ly - 1, 3, 1.8, "#c9793e");
+      C.rect(ctx, lx - 5, ly, 9, 1, "#8d5b3a");
+    }
+    // firefly — summer, sunny night, in the grass
+    if (season === "summer" && weather === "sunny" && night) {
+      const fx = 210 + Math.sin(t * 0.7) * 10;
+      const fy = 300 + Math.cos(t * 0.9) * 6;
+      ctx.save();
+      ctx.globalCompositeOperation = "screen";
+      glow(ctx, fx, fy, 12, "rgba(232, 255, 140, 0.5)");
+      ctx.restore();
+      C.rect(ctx, fx, fy, 2, 2, "#f6ffc2");
+    }
+    // snowflake — winter, rainy day, drifting past the window
+    if (season === "winter" && weather === "rain") {
+      const sx = 310 + Math.sin(t * 0.6) * 6;
+      const sy = 120 + ((t * 12) % 24);
+      C.rect(ctx, sx - 3, sy, 7, 1, "#f4fbff");
+      C.rect(ctx, sx, sy - 3, 1, 7, "#f4fbff");
+      C.rect(ctx, sx - 2, sy - 2, 1, 1, "#f4fbff");
+      C.rect(ctx, sx + 2, sy - 2, 1, 1, "#f4fbff");
+      C.rect(ctx, sx - 2, sy + 2, 1, 1, "#f4fbff");
+      C.rect(ctx, sx + 2, sy + 2, 1, 1, "#f4fbff");
+    }
+    // marker dot for already collected butterflies etc. are subtle glints
+    void owned;
+  }
+
+  // "哈气": a small puff of white breath at the door when it is opened in winter
+  function drawBreathPuff(ctx, st, t) {
+    const snap = st.snapshot;
+    if (snap.seasonKey !== "winter") return;
+    if (st.place !== "outdoor") return;
+    const doorX = 158;
+    const doorY = 184;
+    for (let i = 0; i < 3; i++) {
+      const life = ((t * 0.35 + i * 0.33) % 1);
+      const px = doorX + Math.sin(t * 1.3 + i * 2) * 10 + (i - 1) * 12;
+      const py = doorY - 4 - life * 26;
+      const r = 4 + life * 10;
+      ctx.save();
+      ctx.globalAlpha = Math.max(0, (1 - life) * 0.5);
+      C.circle(ctx, px, py, r, "#ffffff");
+      C.circle(ctx, px + r * 0.6, py - 2, r * 0.7, "#ffffff");
+      C.circle(ctx, px - r * 0.5, py + 1, r * 0.55, "#ffffff");
+      ctx.restore();
+    }
+  }
+
+  // rain/snow blowing in at the door threshold while the scene transition plays
+  function drawDoorWeather(ctx, st, t) {
+    const snap = st.snapshot;
+    const weather = snap.weather;
+    if (!weather) return;
+    if (snap.seasonKey === "winter") {
+      for (let i = 0; i < 18; i++) {
+        const fx = 122 + (hash(i + 3) * 70 + Math.sin(t * 1.2 + i) * 6);
+        const fy = 184 - ((hash(i + 17) * 40 + t * 18) % 40);
+        C.rect(ctx, fx, fy, 2, 2, "rgba(255, 255, 255, 0.85)");
+        C.rect(ctx, fx - 1, fy, 1, 1, "rgba(255, 255, 255, 0.5)");
+      }
+      return;
+    }
+    if (weather.rain) {
+      for (let i = 0; i < 14; i++) {
+        const fx = 122 + (hash(i + 3) * 70 + t * 22) % 70;
+        const fy = 120 + ((hash(i + 17) * 60 + t * 80) % 60);
+        C.line(ctx, fx, fy, fx - 4, fy + 10, "rgba(214, 232, 245, 0.6)", 1);
+      }
+    }
+  }
+
   function drawAtmosphere(ctx, p, st, t) {
     const phase = st.snapshot.phase;
     const lamp = phase.lamp || 0;
@@ -1578,9 +1880,10 @@
     ctx.imageSmoothingEnabled = false;
     ctx.clearRect(0, 0, W, H);
 
-    drawSky(ctx, p, phase, t, st.snapshot.weather);
+    drawSky(ctx, p, phase, t, st.snapshot.weather, st);
     drawHills(ctx, p);
     drawGround(ctx, p);
+    drawShadows(ctx, st, t);
     if (!st.noHouse) drawHouse(ctx, p, phase, t, st.snapshot.seasonKey);
     drawFence(ctx, p);
     drawPath(ctx, p);
@@ -1611,6 +1914,14 @@
     for (let i = 0; i < renderables.length; i++) renderables[i].fn();
 
     drawForeground(ctx, p, st, t);
+    drawRainbow(ctx, st, t);
+    drawFireflies(ctx, st, t);
+    drawWindLeaves(ctx, st, t);
+    drawBirdFeeder(ctx, st, t);
+    drawSpecimens(ctx, st, t);
+    drawMoonlight(ctx, st, t);
+    drawBreathPuff(ctx, st, t);
+    drawDoorWeather(ctx, st, t);
     drawAtmosphere(ctx, p, st, t);
     if (!st.noParticles) {
       S.drawParticles(ctx);
