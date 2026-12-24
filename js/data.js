@@ -581,7 +581,11 @@
     lastTrack: "",
     diaryLast: "",
     fireLastMemory: -1,
-    windChimeHits: 0
+    windChimeHits: 0,
+    fishCaught: [],
+    fishRecords: {},
+    foraged: [],
+    gifts: []
   };
 
   const DOOR = {

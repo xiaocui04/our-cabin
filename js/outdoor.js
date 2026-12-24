@@ -24,7 +24,7 @@
     { x: 36, y: 0, w: 252, h: 186 },       // house facade
     { x: 38, y: 254, w: 150, h: 82 },      // flower bed
     { x: 340, y: 200, w: 260, h: 126 },    // vegetable field
-    { x: 274, y: 282, w: 68, h: 24 },      // garden bench (moved right to make room for the gate)
+    { x: 286, y: 280, w: 58, h: 26 },      // garden bench seat/back (leaves a gap beside the gate post)
     { x: 574, y: 136, w: 20, h: 54 },      // tree trunk
     { x: 188, y: 207, w: 28, h: 37 },      // mailbox
     { x: 295, y: 196, w: 38, h: 40 },      // stone well
@@ -75,6 +75,16 @@
       interact: { x: 216, y: 268 },
       hover: { x: 216, y: 262 },
       hit: { x: 156, y: 274, w: 122, h: 72 }
+    },
+    pond: {
+      interact: { x: 548, y: 330 },
+      hover: { x: 548, y: 318 },
+      hit: { x: 520, y: 318, w: 60, h: 36 }
+    },
+    forest: {
+      interact: { x: 602, y: 332 },
+      hover: { x: 602, y: 318 },
+      hit: { x: 578, y: 318, w: 56, h: 36 }
     }
   };
 
@@ -355,6 +365,32 @@
     C.rect(ctx, 195, 113, 3, 4, lit ? "#ffe4a0" : "#d7c39e");
     C.rect(ctx, 130, 184, 62, 4, "#9e8d79");
     C.rect(ctx, 137, 188, 48, 3, "#b7a58c");
+  }
+
+  function drawTrailSign(ctx, x, baseY, kind, color) {
+    // small wooden signpost with a painted icon: wave for pond, tree for forest
+    C.rect(ctx, x - 2, baseY, 5, 26, "#7a563b");
+    C.rect(ctx, x - 1, baseY + 2, 2, 22, "#a17853");
+    C.panel(ctx, x - 20, baseY - 16, 40, 20, "#c9a06a", 4);
+    C.rect(ctx, x - 20, baseY - 16, 40, 2, "#e6c896");
+    C.rect(ctx, x - 20, baseY + 2, 40, 2, "#7a563b");
+    if (kind === "pond") {
+      C.rect(ctx, x - 13, baseY - 8, 26, 8, color);
+      C.rect(ctx, x - 10, baseY - 10, 12, 2, "rgba(255,255,255,0.5)");
+      C.rect(ctx, x - 2, baseY - 11, 10, 1, "rgba(255,255,255,0.4)");
+      C.rect(ctx, x - 8, baseY - 6, 8, 1, "rgba(255,255,255,0.55)");
+      C.rect(ctx, x + 3, baseY - 4, 8, 1, "rgba(255,255,255,0.4)");
+    } else {
+      C.rect(ctx, x - 2, baseY - 9, 4, 9, "#6d4a33");
+      C.circle(ctx, x, baseY - 11, 8, color);
+      C.circle(ctx, x - 6, baseY - 8, 5, "#86b378");
+      C.circle(ctx, x + 6, baseY - 8, 5, "#7aa86e");
+      C.rect(ctx, x - 1, baseY - 13, 2, 2, "#e8f5d6");
+    }
+    // little arrow pointing right
+    C.rect(ctx, x + 22, baseY - 6, 8, 2, "#e9d6b1");
+    C.rect(ctx, x + 27, baseY - 8, 2, 2, "#e9d6b1");
+    C.rect(ctx, x + 27, baseY - 4, 2, 2, "#e9d6b1");
   }
 
   function drawRoofSnow(ctx, t) {
@@ -1475,6 +1511,9 @@
   function drawForeground(ctx, p, st, t) {
     drawBottomFence(ctx, p);
     drawGardenGate(ctx, p, st, t);
+    // two little trail signs at the bottom-right: to the pond and to the forest
+    drawTrailSign(ctx, 548, 330, "pond", "#7fb7c4");
+    drawTrailSign(ctx, 602, 332, "forest", "#6f9c62");
     // taller grass tufts along the lower corners
     for (let i = 0; i < 22; i++) {
       const x = i < 11 ? 12 + i * 12 : 500 + (i - 11) * 11;

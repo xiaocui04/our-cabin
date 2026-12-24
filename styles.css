@@ -1120,6 +1120,16 @@ html.door-locked body {
   100% { opacity: 0; }
 }
 
+.scene-fade {
+  position: absolute;
+  inset: 0;
+  z-index: 22;
+  background: #1a1210;
+  opacity: 0;
+  pointer-events: none;
+  will-change: opacity;
+}
+
 /* ----------------------------- scene transition ----------------------------- */
 
 .scene-transition {
@@ -3501,6 +3511,221 @@ html.door-locked body {
 
   .book-spine {
     width: 42px;
+  }
+}
+
+/* ----------------------------- v2.1 pond / forest / collection ----------------------------- */
+
+.fish-new {
+  display: inline-block;
+  vertical-align: middle;
+  margin-left: 6px;
+  padding: 2px 6px;
+  border: 1px solid var(--line);
+  background: var(--accent-soft);
+  color: var(--accent-strong);
+  font-family: var(--sans);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+}
+
+.fish-card {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin: 6px 0 4px;
+  padding: 12px;
+  border: 1px solid rgba(93, 59, 42, 0.22);
+  background: rgba(255, 250, 238, 0.6);
+}
+
+.fish-card canvas {
+  flex: 0 0 auto;
+  width: 150px;
+  height: 96px;
+  border: 2px solid var(--line);
+  background: #8fc3cf;
+  image-rendering: pixelated;
+}
+
+.fish-card-info {
+  min-width: 0;
+}
+
+.fish-line {
+  margin: 0 0 4px;
+  color: var(--ink-soft);
+  font-size: 12px;
+  line-height: 1.6;
+}
+
+.fish-line strong {
+  color: var(--ink);
+}
+
+.fish-rarity {
+  font-weight: 700;
+}
+
+.fish-note {
+  margin: 4px 0 0;
+  color: var(--ink-faint);
+  font-size: 10.5px;
+  line-height: 1.6;
+}
+
+.fish-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 9px;
+}
+
+.fish-entry {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 8px 9px;
+  border: 1px dashed rgba(93, 59, 42, 0.28);
+  background: rgba(255, 250, 239, 0.35);
+}
+
+.fish-entry.is-owned {
+  border-style: solid;
+  border-color: var(--line);
+  background: rgba(255, 246, 225, 0.86);
+  box-shadow: 0 3px 0 rgba(60, 36, 22, 0.14);
+}
+
+.fish-mini {
+  flex: 0 0 auto;
+  width: 86px;
+  height: 56px;
+  border: 1px solid rgba(93, 59, 42, 0.3);
+  background: #8fc3cf;
+  image-rendering: pixelated;
+}
+
+.fish-entry:not(.is-owned) .fish-mini {
+  filter: grayscale(0.55) brightness(0.9);
+}
+
+.fish-entry-body {
+  min-width: 0;
+}
+
+.fish-entry-name {
+  margin: 0 0 2px;
+  color: var(--ink);
+  font-size: 12.5px;
+  font-weight: 700;
+}
+
+.fish-entry-name .fish-rarity {
+  font-size: 9px;
+  font-weight: 600;
+  margin-left: 4px;
+}
+
+.fish-entry-meta {
+  margin: 0 0 2px;
+  color: var(--ink-faint);
+  font-family: var(--mono);
+  font-size: 9px;
+}
+
+.fish-entry-note {
+  margin: 0;
+  color: var(--ink-soft);
+  font-size: 9.5px;
+  line-height: 1.5;
+}
+
+.attic-section {
+  margin: 4px 0 14px;
+}
+
+.attic-section h3 {
+  margin: 0 0 7px;
+  color: var(--ink);
+  font-family: var(--serif);
+  font-size: 15px;
+  letter-spacing: 0.05em;
+}
+
+.gift-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.gift-card {
+  padding: 10px 9px;
+  border: 1px solid rgba(93, 59, 42, 0.2);
+  background: rgba(255, 250, 238, 0.55);
+  text-align: center;
+}
+
+.gift-card .gift-icon {
+  display: block;
+  font-size: 24px;
+  line-height: 1.2;
+}
+
+.gift-card p {
+  margin: 4px 0 2px;
+  color: var(--ink);
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.gift-card small {
+  color: var(--ink-faint);
+  font-size: 9px;
+}
+
+.photo-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.photo-card {
+  padding: 10px 10px 9px;
+  border: 1px solid rgba(93, 59, 42, 0.2);
+  background: linear-gradient(160deg, var(--tone, #f3e7d0) 0 26px, rgba(255, 250, 238, 0.7) 26px);
+}
+
+.photo-card p {
+  margin: 0 0 4px;
+  color: var(--ink);
+  font-family: var(--serif);
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.photo-card small {
+  color: var(--ink-soft);
+  font-size: 10px;
+  line-height: 1.6;
+}
+
+@media (max-width: 560px) {
+  .fish-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .fish-card {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+
+  .photo-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .gift-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
 

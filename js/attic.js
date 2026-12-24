@@ -90,6 +90,11 @@
       hover: { x: 420, y: 200 },
       hit: { x: 360, y: 190, w: 120, h: 84 }
     },
+    display: {
+      interact: { x: 300, y: 250 },
+      hover: { x: 398, y: 206 },
+      hit: { x: 268, y: 150, w: 260, h: 38 }
+    },
     album: {
       interact: { x: 520, y: 250 },
       hover: { x: 520, y: 214 },
@@ -250,6 +255,9 @@
     C.rect(ctx, 524, 246, 16, 2, "rgba(90, 60, 40, 0.4)");
     C.rect(ctx, 488, 228, 66, 3, "#7d5a40");
 
+    // ---- v2.1 collection shelf: gifts + old photos along the back wall ----
+    drawCollectionShelf(ctx, st, t);
+
     // hatch in the floor (back to the cabin)
     C.rect(ctx, 278, 278, 84, 42, "#3f2d21");
     C.rect(ctx, 282, 282, 76, 34, "#7a563b");
@@ -378,6 +386,49 @@
 
     drawCharacters(ctx, st, t);
     drawAtmosphere(ctx, st, t, lamp, night, 320, 86);
+  }
+
+  // shelf along the attic back wall (above the boxes) holding received gifts and old photos
+  function drawCollectionShelf(ctx, st, t) {
+    const gifts = (st.data && st.data.gifts) || [];
+    const shelfY = 186;
+    const sx = 270;
+    const sw = 256;
+    // wooden plank on small brackets
+    C.rect(ctx, sx, shelfY, sw, 6, "#3f2c20");
+    C.rect(ctx, sx, shelfY, sw, 2, "#8a6647");
+    C.rect(ctx, sx, shelfY + 6, sw, 2, "rgba(20, 12, 8, 0.4)");
+    for (let i = 0; i < 4; i++) C.rect(ctx, sx + 12 + i * 76, shelfY + 8, 4, 7, "#5a3d2b");
+    // a row of gift boxes (one per received gift, at least one placeholder)
+    const count = Math.min(4, Math.max(1, gifts.length));
+    for (let i = 0; i < count; i++) {
+      const gx = sx + 10 + i * 36;
+      const col = ["#c95a5a", "#e2b04a", "#6ea0a8", "#b07bc4"][i % 4];
+      C.rect(ctx, gx, shelfY - 18, 24, 18, "#8a6146");
+      C.rect(ctx, gx + 1, shelfY - 17, 22, 16, col);
+      C.rect(ctx, gx + 10, shelfY - 18, 4, 18, "#f4dfb0");
+      C.rect(ctx, gx + 1, shelfY - 10, 22, 3, "#f4dfb0");
+      // bow
+      C.rect(ctx, gx + 7, shelfY - 22, 5, 4, "#f4dfb0");
+      C.rect(ctx, gx + 12, shelfY - 22, 5, 4, "#f4dfb0");
+      C.rect(ctx, gx + 10, shelfY - 21, 4, 3, "#f0c46a");
+    }
+    // old photos: tiny framed pictures leaning against the wall
+    for (let i = 0; i < 4; i++) {
+      const px = sx + 164 + i * 22;
+      const py = shelfY - 22;
+      C.rect(ctx, px, py, 18, 22, "#5c3f2d");
+      C.rect(ctx, px + 1, py + 1, 16, 20, "#f0e2c6");
+      const tones = ["#f3c5cd", "#b9dde6", "#f1d18b", "#d5e2ef"];
+      C.rect(ctx, px + 3, py + 3, 12, 10, tones[i]);
+      C.circle(ctx, px + 9, py + 8, 3, "#8f6b50");
+      C.rect(ctx, px + 4, py + 15, 10, 1, "rgba(90, 60, 40, 0.45)");
+      C.rect(ctx, px + 4, py + 17, 7, 1, "rgba(90, 60, 40, 0.35)");
+    }
+    // tiny label plaque on the shelf front
+    C.rect(ctx, sx + 72, shelfY + 8, 50, 9, "#d9c39b");
+    C.rect(ctx, sx + 78, shelfY + 11, 38, 1, "rgba(90, 60, 40, 0.5)");
+    C.rect(ctx, sx + 84, shelfY + 14, 24, 1, "rgba(90, 60, 40, 0.4)");
   }
 
   function drawCharacters(ctx, st, t) {

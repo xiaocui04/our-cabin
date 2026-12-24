@@ -247,6 +247,14 @@
       window.CABIN_OUTDOOR.draw(ctx, st, now, dt);
       return;
     }
+    if (st.place === "pond" && window.CABIN_POND) {
+      window.CABIN_POND.draw(ctx, st, now, dt);
+      return;
+    }
+    if (st.place === "forest" && window.CABIN_FOREST) {
+      window.CABIN_FOREST.draw(ctx, st, now, dt);
+      return;
+    }
     if ((st.place === "attic" || st.place === "cellar") && window.CABIN_ATTIC) {
       window.CABIN_ATTIC.draw(ctx, st, now, dt);
       return;
@@ -3210,12 +3218,18 @@
 
   function drawHoverAndMarker(ctx, st, t) {
     const outside = st.place === "outdoor" && window.CABIN_OUTDOOR;
+    const pond = st.place === "pond" && window.CABIN_POND;
+    const forest = st.place === "forest" && window.CABIN_FOREST;
     const attic = (st.place === "attic" || st.place === "cellar") && window.CABIN_ATTIC;
     const hoverLayout = outside
       ? window.CABIN_OUTDOOR.LAYOUT
-      : attic
-        ? (st.place === "cellar" ? window.CABIN_ATTIC.CELLAR_LAYOUT : window.CABIN_ATTIC.ATTIC_LAYOUT)
-        : LAYOUT;
+      : pond
+        ? window.CABIN_POND.LAYOUT
+        : forest
+          ? window.CABIN_FOREST.LAYOUT
+          : attic
+            ? (st.place === "cellar" ? window.CABIN_ATTIC.CELLAR_LAYOUT : window.CABIN_ATTIC.ATTIC_LAYOUT)
+            : LAYOUT;
     if (st.hover) {
       let anchor = null;
       if (st.hover === "npc") {

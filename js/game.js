@@ -62,6 +62,7 @@
   const placeQuickBtn = document.getElementById("placeQuickBtn");
   const placeQuickText = document.getElementById("placeQuickText");
   const sceneTransition = document.getElementById("sceneTransition");
+  const sceneFade = document.getElementById("sceneFade");
   const sceneTransitionTitle = document.getElementById("sceneTransitionTitle");
   const sceneTransitionSub = document.getElementById("sceneTransitionSub");
 
@@ -108,6 +109,10 @@
     data.diaryLast = typeof saved.diaryLast === "string" ? saved.diaryLast : "";
     data.fireLastMemory = Number.isFinite(Number(saved.fireLastMemory)) ? Number(saved.fireLastMemory) : -1;
     data.windChimeHits = Number.isFinite(Number(saved.windChimeHits)) ? Number(saved.windChimeHits) : 0;
+    data.fishCaught = Array.isArray(saved.fishCaught) ? saved.fishCaught.filter(function (s) { return typeof s === "string"; }) : [];
+    data.fishRecords = saved.fishRecords && typeof saved.fishRecords === "object" ? saved.fishRecords : {};
+    data.foraged = Array.isArray(saved.foraged) ? saved.foraged.filter(function (s) { return typeof s === "string"; }) : [];
+    data.gifts = Array.isArray(saved.gifts) ? saved.gifts.filter(function (g) { return g && typeof g === "object" && typeof g.id === "string"; }) : [];
     return { data, hadSaved: true };
   }
 
@@ -152,6 +157,10 @@
     fireplaceMemory: "",
     pathStoryStep: 0,
     pathStoryTimer: 0,
+    fade: 0,
+    fadeDir: 0,
+    fadeValue: 1,
+    fishing: { phase: "idle", timer: 0, wait: 0, rain: false, season: "spring", weather: "sunny" },
     cakeLit: true,
     hover: null,
     marker: null,
@@ -607,6 +616,14 @@
 
   function isWalkable(x, y, radius) {
     const r = radius == null ? 5 : radius;
+    if (isPond() && window.CABIN_POND) {
+      const b = window.CABIN_POND.BOUNDS;
+      return x >= b.left + r && x <= b.right - r && y >= b.top + r && y <= b.bottom - r;
+    }
+    if (isForest() && window.CABIN_FOREST) {
+      const b = window.CABIN_FOREST.BOUNDS;
+      return x >= b.left + r && x <= b.right - r && y >= b.top + r && y <= b.bottom - r;
+    }
     if (isAtticSide() && window.CABIN_ATTIC) {
       const b = state.place === "cellar" ? window.CABIN_ATTIC.CELLAR_BOUNDS : window.CABIN_ATTIC.ATTIC_BOUNDS;
       if (x < b.left + r || x > b.right - r || y < b.top + r || y > b.bottom - r) return false;
@@ -899,6 +916,12 @@
       ch.moving = false;
       return;
     }
+    // while a line is in the water, the angler stays put until they reel in
+    if (isPond() && state.fishing && state.fishing.phase !== "idle") {
+      ch.moving = false;
+      ch.path = null;
+      return;
+    }
 
     const vec = inputVector();
     if (vec.x || vec.y) {
@@ -1014,6 +1037,15 @@
     if (state.fireAnim > 0) state.fireAnim = Math.max(0, state.fireAnim - dt * 0.8);
     if (state.chimeAnim > 0) state.chimeAnim = Math.max(0, state.chimeAnim - dt * 0.8);
     if (state.pathStoryTimer > 0) state.pathStoryTimer -= dt;
+    updateFishing(dt);
+    if (isPond() && state.fishing && state.fishing.phase !== "idle") {
+      const ch = controlledChar();
+      if (ch) {
+        if (state.fishing.phase === "bite") ch.hop = Math.max(ch.hop, 1.2 + Math.sin(performance.now() / 90) * 0.6);
+        ch.moving = false;
+        ch.path = null;
+      }
+    }
     if (isOutside() && O.updateGate) O.updateGate(dt, state.characters);
     else if (O.updateGate) O.updateGate(dt, null);
     updateControlled(dt);
@@ -1047,6 +1079,18 @@
     return state.place === "outdoor";
   }
 
+  function isPond() {
+    return state.place === "pond";
+  }
+
+  function isForest() {
+    return state.place === "forest";
+  }
+
+  function isFarPlace() {
+    return isOutside() || isPond() || isForest();
+  }
+
   function isAtticSide() {
     return state.place === "attic" || state.place === "cellar";
   }
@@ -1055,23 +1099,27 @@
     if (isAtticSide() && window.CABIN_ATTIC) {
       return state.place === "cellar" ? window.CABIN_ATTIC.CELLAR_LAYOUT : window.CABIN_ATTIC.ATTIC_LAYOUT;
     }
+    if (isPond() && window.CABIN_POND) return window.CABIN_POND.LAYOUT;
+    if (isForest() && window.CABIN_FOREST) return window.CABIN_FOREST.LAYOUT;
     return isOutside() && O ? O.LAYOUT : S.LAYOUT;
   }
 
   function setPlaceUi() {
-    if (placeQuickText) placeQuickText.textContent = isOutside() ? "回屋" : isAtticSide() ? "回小屋" : "去院子";
+    if (placeQuickText) placeQuickText.textContent = isOutside() ? "回屋" : isAtticSide() ? "回小屋" : isFarPlace() ? "回院子" : "去院子";
     if (placeQuickBtn) {
-      placeQuickBtn.setAttribute("aria-label", isOutside() ? "回到小屋" : isAtticSide() ? "回到小屋" : "去院子里走走");
-      placeQuickBtn.classList.toggle("is-outside", isOutside() || isAtticSide());
+      placeQuickBtn.setAttribute("aria-label", isFarPlace() ? (isOutside() ? "回到小屋" : "回到院子") : isAtticSide() ? "回到小屋" : "去院子里走走");
+      placeQuickBtn.classList.toggle("is-outside", isFarPlace() || isAtticSide());
     }
   }
 
   let placeTimerA = null;
   let placeTimerB = null;
 
+  // Smooth cross-fade between scenes. The old scene stays visible underneath,
+  // a dark veil fades in, the world switches at full darkness, then fades out.
   function goToPlace(target) {
     if (isDoorLocked() || state.modalOpen || state.sleeping || state.cutscene) return;
-    if (target !== "inside" && target !== "outdoor" && target !== "attic" && target !== "cellar") return;
+    if (["inside", "outdoor", "attic", "cellar", "pond", "forest"].indexOf(target) === -1) return;
     if (state.place === target) return;
     if (state.sit) standUp(false);
 
@@ -1083,25 +1131,20 @@
     state.near = null;
     state.lastNearKey = null;
     state.cutscene = true;
+    state.fishing = { phase: "idle", timer: 0, wait: 0, rain: false, season: "spring", weather: "sunny" };
 
     const leavingToOut = target === "outdoor";
     const leavingToAttic = target === "attic" || target === "cellar";
-    if (sceneTransition) {
-      sceneTransition.hidden = false;
-      sceneTransition.classList.remove("is-leaving", "is-arriving", "is-visible");
-      void sceneTransition.offsetWidth;
-      if (sceneTransitionTitle) sceneTransitionTitle.textContent = leavingToOut
-        ? "推开门，去院子里"
-        : leavingToAttic
-          ? (target === "attic" ? "推开活板门，爬上阁楼" : "掀开地板盖板，下去地窖")
-          : "推开门，回小屋";
-      if (sceneTransitionSub) sceneTransitionSub.textContent = leavingToOut
-        ? "菜地和花圃都在等你"
-        : leavingToAttic
-          ? (target === "attic" ? "旧箱子和标本柜都藏在上面" : "坛坛罐罐都码在下面")
-          : "壁炉和热茶都在屋里";
-      sceneTransition.classList.add("is-leaving");
+    const leavingToPond = target === "pond";
+    const leavingToForest = target === "forest";
+
+    // v2.1: fade out the current scene into warm darkness, switch underneath,
+    // then fade the new pre-rendered scene back in. All timing is JS-driven.
+    if (sceneFade) {
+      sceneFade.style.transition = "opacity 430ms ease-in";
+      sceneFade.style.opacity = "1";
     }
+    if (sceneTransition) sceneTransition.hidden = true;
 
     window.clearTimeout(placeTimerA);
     window.clearTimeout(placeTimerB);
@@ -1112,6 +1155,12 @@
       if (leavingToOut) {
         if (lead) { lead.x = 158; lead.y = 232; lead.facing = "down"; lead.moving = false; lead.path = null; lead.hop = 0; }
         if (follow) { follow.x = 198; follow.y = 236; follow.facing = "down"; follow.moving = false; follow.path = null; follow.hop = 0; }
+      } else if (leavingToPond) {
+        if (lead) { lead.x = 450; lead.y = 312; lead.facing = "right"; lead.moving = false; lead.path = null; lead.hop = 0; }
+        if (follow) { follow.x = 410; follow.y = 326; follow.facing = "right"; follow.moving = false; follow.path = null; follow.hop = 0; }
+      } else if (leavingToForest) {
+        if (lead) { lead.x = 300; lead.y = 318; lead.facing = "right"; lead.moving = false; lead.path = null; lead.hop = 0; }
+        if (follow) { follow.x = 262; follow.y = 326; follow.facing = "right"; follow.moving = false; follow.path = null; follow.hop = 0; }
       } else if (leavingToAttic) {
         if (lead) { lead.x = 320; lead.y = 250; lead.facing = "down"; lead.moving = false; lead.path = null; lead.hop = 0; }
         if (follow) { follow.x = 288; follow.y = 256; follow.facing = "down"; follow.moving = false; follow.path = null; follow.hop = 0; }
@@ -1124,24 +1173,19 @@
       setPlaceUi();
       updateStatus();
       refreshNear();
-
-      if (sceneTransition) {
-        sceneTransition.classList.remove("is-leaving");
-        sceneTransition.classList.add("is-arriving");
-        void sceneTransition.offsetWidth;
-        sceneTransition.classList.add("is-visible");
-      }
+      // warm the new scene's pre-rendered pixel background while still dark
+      S.draw(ctx, state, performance.now(), 0.016);
 
       placeTimerB = window.setTimeout(function () {
-        if (sceneTransition) {
-          sceneTransition.classList.remove("is-arriving", "is-visible");
-          sceneTransition.hidden = true;
+        if (sceneFade) {
+          sceneFade.style.transition = "opacity 560ms ease-out";
+          sceneFade.style.opacity = "0";
         }
         state.cutscene = false;
         updateStatus();
         refreshNear();
-      }, 470);
-    }, 430);
+      }, 180);
+    }, 450);
   }
 
   function outdoorFlavor(key) {
@@ -1349,6 +1393,21 @@
     if (key === "attic") return "推开活板门，爬上阁楼";
     if (key === "cellar") return "掀开盖板，下去地窖";
     if (key === "birdfeeder") return state.data.birdsFed ? "再喂喂小鸟" : "给窗台的小鸟喂食";
+    if (key === "pond") return "沿着小路去小池塘";
+    if (key === "forest") return "去林间角落看看";
+    if (key === "fish") {
+      const f = state.fishing || {};
+      if (f.phase === "bite") return "提竿！鱼上钩了";
+      if (f.phase === "waiting") return "收竿（正在等鱼）";
+      if (f.phase === "landed") return "把鱼收进鱼篓";
+      return "在池塘边钓鱼";
+    }
+    if (key === "guide") return "看看池塘边的鱼牌";
+    if (key === "back") return isPond() ? "回院子" : isForest() ? "回院子" : "回到小屋";
+    if (key === "twig") return "捡一根枯枝";
+    if (key === "berry") return "摘一把野果";
+    if (key === "mushroom") return "采一朵蘑菇";
+    if (key === "display") return "看看收到的礼物和旧照片";
     if (key === "cabinet") return "打开标本柜";
     if (key === "box") return "翻翻旧箱子";
     if (key === "album") return "翻开旧相册";
@@ -1390,6 +1449,15 @@
     if (key === "attic") return "天花板上的活板门";
     if (key === "cellar") return "地板上的小盖板";
     if (key === "birdfeeder") return "冬天窗台上的鸟食盒 · 喂鸟";
+    if (key === "pond") return "小路牌 · 去小池塘钓鱼";
+    if (key === "forest") return "小路牌 · 去林间角落捡东西";
+    if (key === "fish") return "小池塘 · 钓鱼";
+    if (key === "guide") return "鱼牌 · 本季的鱼";
+    if (key === "back") return "小路牌 · 回院子";
+    if (key === "twig") return "地上的枯枝 · 捡起来";
+    if (key === "berry") return "灌木上的野果 · 摘";
+    if (key === "mushroom") return "树下的蘑菇 · 采";
+    if (key === "display") return "收藏架 · 收到的礼物与旧照片";
     if (key === "cabinet") return "标本柜 · 收藏图鉴";
     if (key === "box") return "阁楼旧箱子";
     if (key === "album") return "旧相册";
@@ -1427,14 +1495,18 @@
 
     const layoutMap = currentLayout();
     let keys;
-    if (isAtticSide()) {
+    if (isPond()) {
+      keys = ["fish", "guide", "back"];
+    } else if (isForest()) {
+      keys = ["twig", "berry", "mushroom", "back"];
+    } else if (isAtticSide()) {
       keys = state.place === "cellar"
         ? ["jars", "barrels", "potatoes", "hatch"]
-        : ["cabinet", "box", "album", "hatch"];
+        : ["cabinet", "display", "box", "album", "hatch"];
     } else if (isOutside()) {
-      keys = ["door", "field", "garden", "bench", "tree", "mailbox", "well", "gate"];
+      keys = ["door", "field", "garden", "bench", "tree", "mailbox", "well", "gate", "pond", "forest"];
     } else {
-      keys = ["bed", "chairLeft", "chairRight", "envelope", "gift", "door", "window", "bookshelf", "sofa", "tea", "lamp", "flowers", "fireplace", "diary", "radio", "postcard", "windchime", "versionplaque", "attic", "cellar"];
+      keys = ["bed", "chairLeft", "chairRight", "envelope", "gift", "door", "window", "bookshelf", "sofa", "tea", "lamp", "flowers", "fireplace", "diary", "radio", "postcard", "windchime", "versionplaque", "attic", "cellar", "birdfeeder"];
     }
 
     keys.forEach(function (key) {
@@ -1563,6 +1635,38 @@
     }
     if (key === "cellar") {
       goToPlace("cellar");
+      return;
+    }
+    if (key === "pond") {
+      goToPlace("pond");
+      return;
+    }
+    if (key === "forest") {
+      goToPlace("forest");
+      return;
+    }
+    if (key === "back") {
+      goToPlace(isAtticSide() ? "inside" : "outdoor");
+      return;
+    }
+    if (key === "fish") {
+      if (state.snapshot.seasonKey === "winter" && state.fishing && state.fishing.phase === "idle" && !state.data.winterFishedHinted) {
+        showToast("冬天的池塘结了薄冰，只能凿开一个小口慢慢等。", 2600);
+        state.data.winterFishedHinted = true;
+      }
+      interactFishing();
+      return;
+    }
+    if (key === "guide") {
+      openFishGuide();
+      return;
+    }
+    if (key === "twig" || key === "berry" || key === "mushroom") {
+      collectForage(key);
+      return;
+    }
+    if (key === "display") {
+      openCollectionCorner();
       return;
     }
     if (key === "hatch") {
@@ -1837,8 +1941,15 @@
       text = state.controlled === "him"
         ? "院子里由「" + (state.data.names.him || "我") + "」行动 · 看看菜地和花圃。"
         : "院子里可以看看菜地、花圃，或者到小屋门口回屋。";
+    } else if (isPond()) {
+      const f = state.fishing || {};
+      text = f.phase === "waiting" || f.phase === "bite"
+        ? (f.phase === "bite" ? "上钩了！快按 E 或点水面提竿。" : "鱼漂还稳稳的，耐心等一等……")
+        : "小池塘边：点水面或按 E 钓鱼。不同的季节有不一样的鱼，雨天更容易上钩。";
+    } else if (isForest()) {
+      text = "林间角落：枯枝、野果和蘑菇散落在地上，走近按 E 或点它就能捡起来。";
     } else if (state.place === "attic") {
-      text = "阁楼里堆着旧箱子、相册和标本柜。中间的地板活板门可以回小屋。";
+      text = "阁楼里摆着标本柜、收到的礼物和旧照片，还有旧箱子和旧相册。";
     } else if (state.place === "cellar") {
       text = "地窖里凉凉的，腌菜坛、木桶和一筐土豆。中间的盖板可以回小屋。";
     } else if (state.controlled === "him") {
@@ -1872,15 +1983,21 @@
       }
     }
     const outside = isOutside();
+    const pond = isPond();
+    const forest = isForest();
     const attic = isAtticSide();
     const layout = currentLayout();
-    const order = attic
-      ? (state.place === "cellar"
-        ? ["potatoes", "barrels", "jars", "hatch"]
-        : ["album", "box", "cabinet", "hatch"])
-      : outside
-        ? ["gate", "tree", "well", "mailbox", "bench", "garden", "field", "door"]
-        : ["birdfeeder", "attic", "cellar", "versionplaque", "windchime", "diary", "radio", "postcard", "tea", "flowers", "fireplace", "window", "bookshelf", "lamp", "sofa", "door", "gift", "envelope", "chairRight", "chairLeft", "bed"];
+    const order = pond
+      ? ["guide", "fish", "back"]
+      : forest
+        ? ["twig", "berry", "mushroom", "back"]
+        : attic
+          ? (state.place === "cellar"
+            ? ["potatoes", "barrels", "jars", "hatch"]
+            : ["display", "album", "box", "cabinet", "hatch"])
+          : outside
+            ? ["pond", "forest", "gate", "tree", "well", "mailbox", "bench", "garden", "field", "door"]
+            : ["birdfeeder", "attic", "cellar", "versionplaque", "windchime", "diary", "radio", "postcard", "tea", "flowers", "fireplace", "window", "bookshelf", "lamp", "sofa", "door", "gift", "envelope", "chairRight", "chairLeft", "bed"];
     for (let i = 0; i < order.length; i++) {
       const key = order[i];
       const hit = layout[key] && layout[key].hit;
@@ -2041,6 +2158,13 @@
     state.modalOpen = false;
     state.modalKind = null;
     window.cancelAnimationFrame(windowViewTimer);
+    // fishing: once the catch card has been put away the angler can fish again
+    if (state.fishing && state.fishing.phase === "landed") {
+      state.fishing.phase = "idle";
+      state.fishing.timer = 0;
+      state.fishing.fishId = null;
+      updateStatus();
+    }
     overlay.classList.remove("is-visible");
     const callback = modalOnClose;
     modalOnClose = null;
@@ -2855,6 +2979,211 @@
     return true;
   }
 
+  /* ------------------------------------------------------------------ *
+   * v2.1: pond fishing, forest foragables, collection corner
+   * ------------------------------------------------------------------ */
+
+  const POND = window.CABIN_POND;
+  const FOREST = window.CABIN_FOREST;
+
+  function interactFishing() {
+    if (state.modalOpen || state.cutscene || state.sleeping) return;
+    const f = state.fishing || (state.fishing = { phase: "idle", timer: 0, wait: 0, rain: false, season: "spring", weather: "sunny" });
+    const weatherKey = state.snapshot.weatherKey || "sunny";
+    if (f.phase === "waiting") {
+      // reel in before anything bites
+      f.phase = "idle";
+      f.timer = 0;
+      showToast("收起了鱼竿，水面恢复了平静。", 2200);
+      updateStatus();
+      audio.sfx("toggle");
+      return;
+    }
+    if (f.phase === "bite") {
+      f.phase = "landing";
+      f.timer = 0.85;
+      audio.sfx("toggle");
+      updateStatus();
+      return;
+    }
+    if (f.phase === "landing" || f.phase === "landed") return;
+
+    const params = POND.fishingParams(weatherKey);
+    f.rain = params.rain;
+    f.wait = params.waitMin + Math.random() * (params.waitMax - params.waitMin);
+    f.biteChance = params.biteChance;
+    f.window = params.window;
+    f.season = state.snapshot.seasonKey;
+    f.weather = weatherKey;
+    f.phase = "waiting";
+    f.timer = 0;
+    showToast(params.rain ? "雨天鱼口好，挂上饵甩一竿……" : "挂上饵，把鱼线甩进池塘里……", 2400);
+    updateStatus();
+    audio.sfx("toggle");
+  }
+
+  function onFishBite() {
+    const f = state.fishing;
+    f.phase = "bite";
+    f.timer = 0;
+    audio.sfx("toggle");
+    updateStatus();
+  }
+
+  function landFish(auto) {
+    const f = state.fishing;
+    const fish = POND.pickFish(f.season || state.snapshot.seasonKey, f.weather || state.snapshot.weatherKey || "sunny");
+    state.lastFish = fish;
+    f.phase = "landed";
+    f.fishId = fish.id;
+    state.pendingFish = fish;
+    const list = state.data.fishCaught;
+    if (list.indexOf(fish.id) === -1) list.push(fish.id);
+    const firstTime = !state.data.fishRecords[fish.id];
+    const prev = state.data.fishRecords[fish.id] || { count: 0, best: 0 };
+    const size = fish.rarity === "rare" ? 40 + Math.floor(Math.random() * 30) : fish.rarity === "uncommon" ? 18 + Math.floor(Math.random() * 20) : 10 + Math.floor(Math.random() * 20);
+    state.data.fishRecords[fish.id] = { count: (prev.count || 0) + 1, best: Math.max(prev.best || 0, size) };
+    saveData();
+    const ch = controlledChar();
+    if (ch) { ch.hop = 2; S.burstSparkles(ch.x, ch.y - 30, 10); }
+    audio.sfx("gift");
+    // open the catch card after a tiny beat so the fish can be shown
+    window.setTimeout(function () {
+      if (!state.modalOpen && state.place === "pond") openFishCard(fish, size, firstTime);
+    }, 420);
+  }
+
+  function openFishCard(fish, size, isNew) {
+    if (state.modalOpen) return;
+    const rarity = POND.RARITY[fish.rarity] || POND.RARITY.common;
+    const seasonName = { spring: "春天", summer: "夏天", autumn: "秋天", winter: "冬天" }[fish.season] || "";
+    const rec = state.data.fishRecords[fish.id] || { count: 1, best: size };
+    const html = [
+      '<p class="modal-kicker">CATCH · 今天的渔获</p>',
+      '<h2 id="modalTitle">' + esc(fish.name) + (isNew ? ' <span class="fish-new">新图鉴</span>' : "") + "</h2>",
+      '<div class="fish-card">',
+      '<canvas id="fishThumb" width="150" height="96" aria-label="' + esc(fish.name) + '"></canvas>',
+      '<div class="fish-card-info">',
+      '<p class="fish-line"><span class="fish-rarity" style="color:' + rarity.color + '">' + esc(rarity.name) + "</span> · " + esc(seasonName) + "的鱼</p>",
+      '<p class="fish-line">体长 <strong>' + size + " cm</strong></p>",
+      '<p class="fish-line">已钓到 <strong>' + rec.count + " 次</strong> · 最大 <strong>" + rec.best + " cm</strong></p>",
+      '<p class="fish-note">' + esc(fish.note) + "</p>",
+      "</div></div>",
+      '<div class="modal-actions"><button class="pixel-btn" type="button" data-close data-autofocus>放进鱼篓</button><button class="pixel-btn pixel-btn-ghost" type="button" id="fishGuideBtn">看看鱼图鉴</button></div>'
+    ].join("");
+    openModal("fish", html);
+    const c = document.getElementById("fishThumb");
+    if (c) POND.paintThumb(c, fish);
+    const btn = document.getElementById("fishGuideBtn");
+    if (btn) btn.addEventListener("click", function () { closeModal(); window.setTimeout(function () { openFishGuide(); }, 260); });
+  }
+
+  function openFishGuide() {
+    if (state.modalOpen) return;
+    const season = state.snapshot.seasonKey;
+    const list = POND.FISH[season] || POND.FISH.spring;
+    const caught = state.data.fishCaught || [];
+    const seasonName = state.snapshot.season.name;
+    const total = POND.allFish().length;
+    const cards = list.map(function (fish) {
+      const owned = caught.indexOf(fish.id) !== -1;
+      const rarity = POND.RARITY[fish.rarity];
+      return '<div class="fish-entry' + (owned ? " is-owned" : "") + '">' +
+        '<canvas class="fish-mini" data-fish="' + esc(fish.id) + '" width="86" height="56" aria-hidden="true"></canvas>' +
+        '<div class="fish-entry-body"><p class="fish-entry-name">' + esc(owned ? fish.name : "？ ？") + ' <span class="fish-rarity" style="color:' + rarity.color + '">' + rarity.name + "</span></p>" +
+        '<p class="fish-entry-meta">' + esc(owned ? ("体长 " + fish.size) : "还没钓到，" + "继续试试") + "</p>" +
+        '<p class="fish-entry-note">' + esc(owned ? fish.note : "在" + seasonName + "的池塘里，或许能遇见它。") + "</p></div></div>";
+    }).join("");
+    const html = [
+      '<p class="modal-kicker">FISH GUIDE · 鱼图鉴</p>',
+      '<h2 id="modalTitle">' + esc(seasonName) + "的鱼</h2>",
+      '<p class="modal-sub">每个季节池塘里都有四种鱼。雨天鱼口更好，也更容易遇到稀有的大家伙。当前已收集 <strong>' + caught.length + " / " + total + "</strong> 种。</p>",
+      '<div class="fish-grid">' + cards + "</div>",
+      '<p class="real-note">鱼图鉴只保存在这台设备上；每天的季节和天气都会变，记得常来池塘边看看。</p>',
+      '<div class="modal-actions"><button class="pixel-btn" type="button" data-close data-autofocus>收起鱼牌</button></div>'
+    ].join("");
+    openModal("fishguide", html);
+    modalContent.querySelectorAll(".fish-mini").forEach(function (c) {
+      POND.paintThumb(c, POND.fishById(c.getAttribute("data-fish")));
+    });
+  }
+
+  function updateFishing(dt) {
+    const f = state.fishing;
+    if (!f || f.phase === "idle" || !isPond()) return;
+    if (f.phase === "waiting") {
+      f.timer += dt;
+      if (f.timer >= f.wait) {
+        if (Math.random() < (f.biteChance == null ? 0.8 : f.biteChance)) onFishBite();
+        else { f.timer = 0; f.wait = 0.5; } // a nibble without a bite; try again shortly
+      }
+    } else if (f.phase === "bite") {
+      f.timer += dt;
+      if (f.timer > (f.window || 1.25)) {
+        f.phase = "idle";
+        f.timer = 0;
+        showToast("鱼跑掉了……再甩一竿试试吧。", 2600);
+        updateStatus();
+      }
+    } else if (f.phase === "landing") {
+      f.timer -= dt;
+      if (f.timer <= 0) landFish();
+    }
+  }
+
+  function collectForage(kind) {
+    if (state.modalOpen || state.cutscene || state.sleeping) return;
+    const avail = FOREST.available(state.snapshot.seasonKey, state.snapshot.weatherKey || "sunny");
+    if (avail.indexOf(kind) === -1) {
+      const hints = { twig: "现在地上没有枯枝，等刮风或换个季节再来。", berry: "野果要在夏天或秋天才有，再等等。", mushroom: "蘑菇要等雨后或阴雨天才会冒出来。" };
+      showToast(hints[kind] || "现在没有找到。", 2600);
+      return;
+    }
+    if (FOREST.isTakenToday(state, kind, FOREST.snapshotDayKey(state.snapshot))) {
+      showToast("今天已经捡过这样东西啦，明天再来吧。", 2400);
+      return;
+    }
+    FOREST.markTakenToday(state, kind);
+    if (state.data.foraged.indexOf(kind) === -1) state.data.foraged.push(kind);
+    saveData();
+    const item = FOREST.ITEMS[kind];
+    const ch = controlledChar();
+    if (ch) { ch.hop = 1.6; S.burstSparkles(ch.x, ch.y - 26, 8); }
+    audio.sfx("toggle");
+    showToast("捡到了：" + item.name + " — " + item.desc, 3000);
+    refreshNear();
+  }
+
+  // Attic collection shelf: gifts received + old photos. If a player has not
+  // sent any gift yet, a default "first gift" card is already on display.
+  function openCollectionCorner() {
+    if (state.modalOpen) return;
+    const gifts = state.data.gifts || [];
+    const photos = [
+      { title: "旧照片 · 春", art: "一扇打开的窗，窗台上摆着一盆花。", tone: "#f7d6dc" },
+      { title: "旧照片 · 夏", art: "井边的木桶，水面上有晃动的光。", tone: "#bfe0e6" },
+      { title: "旧照片 · 秋", art: "金黄的落叶铺在石板上，像一条毯子。", tone: "#f5dfb0" },
+      { title: "旧照片 · 冬", art: "屋顶积了雪，烟囱冒着细细的烟。", tone: "#dbe9f4" }
+    ];
+    const giftHtml = gifts.length
+      ? gifts.map(function (g) {
+        return '<div class="gift-card"><span class="gift-icon">🎁</span><p>' + esc(g.title || "收到的礼物") + "</p><small>" + esc(g.from || "来自小屋") + "</small></div>";
+      }).join("")
+      : '<div class="gift-card"><span class="gift-icon">🎁</span><p>第一份礼物，已经收好啦</p><small>来自我们的小屋</small></div>';
+    const photoHtml = photos.map(function (p) {
+      return '<div class="photo-card" style="--tone:' + p.tone + '"><p>' + esc(p.title) + "</p><small>" + esc(p.art) + "</small></div>";
+    }).join("");
+    const html = [
+      '<p class="modal-kicker">MEMORIES · 收藏架</p>',
+      '<h2 id="modalTitle">阁楼里的记忆</h2>',
+      '<section class="attic-section"><h3>收到的礼物</h3><div class="gift-grid">' + giftHtml + "</div></section>",
+      '<section class="attic-section"><h3>旧照片</h3><div class="photo-grid">' + photoHtml + "</div></section>",
+      '<p class="real-note">收到的礼物会好好收在这里；标本柜里的收藏也在这个阁楼里。</p>',
+      '<div class="modal-actions"><button class="pixel-btn" type="button" data-close data-autofocus>收好这些回忆</button></div>'
+    ].join("");
+    openModal("collection", html);
+  }
+
   function openAtticBox() {
     if (state.modalOpen) return;
     const lines = [
@@ -3153,7 +3482,7 @@
   if (placeQuickBtn) {
     placeQuickBtn.addEventListener("click", function () {
       if (state.modalOpen || state.cutscene || state.sleeping) return;
-      goToPlace(isOutside() || isAtticSide() ? "inside" : "outdoor");
+      goToPlace(isOutside() ? "inside" : isAtticSide() ? "inside" : isPond() || isForest() ? "outdoor" : "outdoor");
     });
   }
 
@@ -3270,6 +3599,11 @@
   window.CABIN_GAME = {
     getState: function () { return state; },
     getSnapshot: function () { return state.snapshot; },
+    debug: {
+      findPath: findPath,
+      walkable: isWalkable,
+      nearestCell: nearestCell
+    },
     actions: {
       switchControl: switchControl,
       interactNearest: interactNearest,
@@ -3283,6 +3617,11 @@
       openBookshelf: openBookshelf,
       openPostcard: openPostcard,
       openSpecimenCabinet: openSpecimenCabinet,
+      openFishGuide: openFishGuide,
+      openCollectionCorner: openCollectionCorner,
+      interactFishing: interactFishing,
+      landFishNow: function () { if (state.fishing) { state.fishing.phase = "landing"; state.fishing.timer = 0.05; } },
+      collectForage: collectForage,
       toggleRadio: toggleRadio,
       ringWindChime: ringWindChime,
       feedBirds: feedBirds,
